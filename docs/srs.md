@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 1.5 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 1.6 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 22/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -26,6 +26,7 @@
 | 1.3 | 21/12/2026 | Phạm Khương Duy | Sửa theo review vòng 3: chuyển kiểm tra nguồn ≠ đích xuống sau khi tìm tài khoản đích; `request_hash` băm trên DTO; ghi rõ nhân viên ở prod và các hạn chế đã biết; sửa ERD. Chi tiết ở mục 12.3 |
 | 1.4 | 22/12/2026 | Phạm Khương Duy | Sửa theo review trước Sprint 1: tạo `app_user` từ Sprint 1; Flyway chỉ tạo bảng và index; làm rõ 403/404 của UC-05; đồng bộ `api-design.md`. Chi tiết ở mục 12.4 |
 | 1.5 | 22/12/2026 | Phạm Khương Duy | Làm rõ định dạng dữ liệu nhập của UC-02. Chi tiết ở mục 12.5 |
+| 1.6 | 22/12/2026 | Phạm Khương Duy | Chốt cách sinh số tài khoản của UC-04; Flyway được tạo sequence. Chi tiết ở mục 12.6 |
 
 ---
 
@@ -71,7 +72,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.5" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.6" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -180,7 +181,7 @@ kds-minibank/
 | Framework | Spring Boot | Khung ứng dụng, IoC/DI, web server nhúng | Tiêu chuẩn phổ biến cho Java backend |
 | Truy cập dữ liệu | Spring Data JPA, Hibernate | Ánh xạ bảng sang đối tượng Java | Viết ít SQL lặp lại, quản lý transaction dễ |
 | Cơ sở dữ liệu | PostgreSQL 17 | Lưu dữ liệu | Ổn định, hỗ trợ transaction và khóa bản ghi tốt |
-| Quản lý schema | Flyway | Tạo, sửa bảng bằng file migration có đánh số; chỉ tạo bảng và index, không tạo dữ liệu người dùng (mục 5.10) | Mọi máy có cùng cấu trúc database, có lịch sử thay đổi |
+| Quản lý schema | Flyway | Tạo, sửa bảng bằng file migration có đánh số; chỉ tạo cấu trúc (bảng, index, sequence), không tạo dữ liệu người dùng (mục 5.10) | Mọi máy có cùng cấu trúc database, có lịch sử thay đổi |
 | Bảo mật | Spring Security, JWT, BCrypt | Đăng nhập, phân quyền, băm mật khẩu | Giải pháp chuẩn của hệ sinh thái Spring |
 | Kiểm tra dữ liệu | Bean Validation | Kiểm tra request (`@NotNull`, `@Positive`, ...) | Khai báo ngắn gọn ngay trên DTO |
 | Kiểm thử | JUnit 5, Mockito | Unit test tầng Service | Bộ công cụ test chuẩn của Java |
@@ -308,8 +309,8 @@ Tác nhân: `TELLER`, `ADMIN`. Giống UC-07 nhưng cộng tiền, tạo giao d�
 | **Tác nhân** | TELLER, ADMIN |
 | **Dữ liệu nhập** | Mã khách hàng |
 | **Cách xử lý** | **Khóa bản ghi `CUSTOMER` (`SELECT ... FOR UPDATE`)** trước khi đếm số tài khoản chưa đóng. Nếu không khóa, hai yêu cầu đồng thời cùng đếm thấy 2 rồi cùng tạo mới, khách có 4 tài khoản (`BR-12`, `BR-16`) |
-| **Kết quả thành công** | Tài khoản mới: số tài khoản 10 chữ số do hệ thống sinh (`BR-11`), số dư `0`, trạng thái `ACTIVE`; trả `201` |
-| **Ngoại lệ** | Khách hàng không tồn tại → `404 CUSTOMER_NOT_FOUND` <br>Khách đã có đủ 3 tài khoản → `409 ACCOUNT_LIMIT_REACHED` (`BR-12`) |
+| **Kết quả thành công** | Tài khoản mới: số tài khoản 10 chữ số do hệ thống sinh, tăng dần từ `1000000001` bằng sequence của PostgreSQL, có thể nhảy cách (`BR-11`), số dư `0`, trạng thái `ACTIVE`; trả `201` |
+| **Ngoại lệ** | Khách hàng không tồn tại → `404 CUSTOMER_NOT_FOUND` <br>Thiếu mã khách hàng hoặc sai định dạng → `400 VALIDATION_ERROR` <br>Khách đã có đủ 3 tài khoản chưa đóng (tính cả `LOCKED`) → `409 ACCOUNT_LIMIT_REACHED` (`BR-12`) |
 
 ### 5.6. UC-11, UC-12 · Khóa, mở khóa, đóng tài khoản
 
@@ -359,7 +360,7 @@ Bản phát hành 1.0 không có chức năng tạo nhân viên qua API. Tài kh
 - Tài khoản `TELLER` cho môi trường `dev` được tạo cùng cách, từ biến môi trường `MINIBANK_TELLER_USERNAME` và `MINIBANK_TELLER_PASSWORD`.
 - Tài khoản khởi tạo có `must_change_password = true` nhưng `temp_password_expires_at = NULL`, để `ADMIN` không bị khóa ngoài nếu chưa kịp đăng nhập trong 24 giờ sau lần deploy đầu.
 
-> **Vì sao không đặt trong file migration?** File migration nằm trong repo GitHub, nên mật khẩu ghi trong đó sẽ bị lộ (vi phạm mục 3.5). SQL thuần cũng không băm được BCrypt. Flyway chỉ tạo bảng; việc tạo tài khoản do code Java làm lúc khởi động.
+> **Vì sao không đặt trong file migration?** File migration nằm trong repo GitHub, nên mật khẩu ghi trong đó sẽ bị lộ (vi phạm mục 3.5). SQL thuần cũng không băm được BCrypt. Flyway chỉ tạo cấu trúc; việc tạo tài khoản do code Java làm lúc khởi động.
 
 Ở môi trường `prod` chỉ có tài khoản `ADMIN` khởi tạo, không có `TELLER`. Điều này không thiếu: `ADMIN` làm được mọi việc của `TELLER` (mục 2.3). Chức năng quản lý nhân viên để ở phiên bản sau.
 
@@ -741,3 +742,10 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | :---: | :--- | :--- | :--- |
 | 1 | UC-02 ghi "sai định dạng" nhưng chưa nêu định dạng | CCCD 12 chữ số; điện thoại 10 chữ số, bắt đầu bằng `0` | 5.4 |
 | 2 | Chưa rõ email có phân biệt hoa thường khi xét trùng (BR-09) | Không phân biệt; lưu dạng chữ thường | 5.4 |
+
+### 12.6. Phiên bản 1.6 (khi làm UC-04)
+
+| # | Vấn đề ở bản 1.5 | Đã chốt ở bản 1.6 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | BR-11 chưa nói sinh số tài khoản theo cách nào | Tăng dần từ `1000000001` bằng sequence; chấp nhận việc đoán được số tài khoản | 5.5 |
+| 2 | Flyway "chỉ tạo bảng và index" nên chưa cho phép sequence | Flyway chỉ tạo cấu trúc: bảng, index, sequence | 3.4, 5.10 |
