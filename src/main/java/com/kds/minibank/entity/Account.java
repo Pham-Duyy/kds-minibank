@@ -74,6 +74,12 @@ public class Account {
         return balance;
     }
 
+    /** Chi LedgerWriter duoc goi, de moi thay doi so du deu co but toan (BR-06). Tra ve so du moi. */
+    public long changeBalance(long delta) {
+        balance = Math.addExact(balance, delta);
+        return balance;
+    }
+
     public AccountStatus getStatus() {
         return status;
     }

@@ -58,6 +58,11 @@ public class AppUser {
                 customer.getId(), true, expiresAt);
     }
 
+    /** Nhan vien khoi tao: phai doi mat khau nhung khong co han, de khong bi khoa ngoai (BR-19). */
+    public static AppUser forStaff(String username, String passwordHash, UserRole role) {
+        return new AppUser(username, passwordHash, role, null, true, null);
+    }
+
     public Long getId() {
         return id;
     }

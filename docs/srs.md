@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 1.7 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 1.8 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 22/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -28,6 +28,7 @@
 | 1.5 | 22/12/2026 | Phạm Khương Duy | Làm rõ định dạng dữ liệu nhập của UC-02. Chi tiết ở mục 12.5 |
 | 1.6 | 22/12/2026 | Phạm Khương Duy | Chốt cách sinh số tài khoản của UC-04; Flyway được tạo sequence. Chi tiết ở mục 12.6 |
 | 1.7 | 22/12/2026 | Phạm Khương Duy | Thêm đặc tả UC-03 (tìm kiếm, phân trang) và index `account(customer_id)`. Chi tiết ở mục 12.7 |
+| 1.8 | 22/12/2026 | Phạm Khương Duy | Tra lại idempotency key sau khi khóa; làm rõ định dạng key, số tiền, tài khoản nhân viên khởi tạo. Chi tiết ở mục 12.8 |
 
 ---
 
@@ -73,7 +74,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.7" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.8" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -247,7 +248,7 @@ Mỗi use case gồm: tác nhân, điều kiện trước, luồng chính, ngo�
 3. Hệ thống tra `Idempotency-Key` của người dùng này (`BR-08`): chưa có → đi tiếp; đã có và cùng nội dung → trả kết quả cũ (`201`); đã có nhưng khác nội dung → báo lỗi (`409 IDEMPOTENCY_KEY_REUSED`).
 4. Hệ thống kiểm tra tài khoản nguồn tồn tại và thuộc về khách. Không tồn tại cũng trả `403 ACCOUNT_ACCESS_DENIED`, để người ngoài không dò được tài khoản nào tồn tại. Bước này đặt trước bước khóa được, vì chủ tài khoản không bao giờ thay đổi.
 5. Hệ thống tìm tài khoản đích theo `toAccountNumber`. Không thấy → `404 DESTINATION_ACCOUNT_NOT_FOUND`. Có id rồi mới so được với tài khoản nguồn: trùng (`id đích == id nguồn`) → `400 SAME_ACCOUNT_TRANSFER` (`BR-04`). Sau đó hệ thống **khóa** hai bản ghi bằng `SELECT ... FOR UPDATE`, theo thứ tự `id` tăng dần (`BR-16`).
-6. **Trên dữ liệu vừa khóa**, hệ thống kiểm tra: cả hai đang `ACTIVE` (`BR-02` → `409 ACCOUNT_NOT_ACTIVE`), số dư đủ (`BR-03` → `409 INSUFFICIENT_BALANCE`), chưa vượt hạn mức ngày (`BR-07` → `409 DAILY_LIMIT_EXCEEDED`).
+6. **Trên dữ liệu vừa khóa**, hệ thống tra lại `Idempotency-Key` như bước 3 (yêu cầu trùng có thể vừa hoàn tất trong lúc chờ khóa), rồi kiểm tra: cả hai đang `ACTIVE` (`BR-02` → `409 ACCOUNT_NOT_ACTIVE`), số dư đủ (`BR-03` → `409 INSUFFICIENT_BALANCE`), chưa vượt hạn mức ngày (`BR-07` → `409 DAILY_LIMIT_EXCEEDED`).
 7. Trong cùng transaction database: trừ nguồn, cộng đích, ghi 1 `ACCOUNT_TRANSACTION` và 2 `ACCOUNT_ENTRY` có `balance_after` (`BR-05`, `BR-06`, `BR-17`).
 8. Hệ thống trả thông tin giao dịch, status `201`.
 
@@ -284,7 +285,7 @@ Mỗi use case gồm: tác nhân, điều kiện trước, luồng chính, ngo�
 **Luồng chính:**
 1. Giao dịch viên nhập tài khoản, số tiền, nội dung; header bắt buộc `Idempotency-Key` (`BR-08`).
 2. Hệ thống kiểm tra số tiền hợp lệ (`BR-01`) và key như bước 3 của UC-08.
-3. Hệ thống khóa bản ghi tài khoản (`BR-16`).
+3. Hệ thống khóa bản ghi tài khoản (`BR-16`), rồi tra lại key như bước 6 của UC-08.
 4. Trên dữ liệu đã khóa: kiểm tra tài khoản tồn tại, đang `ACTIVE` (`BR-02`), số dư đủ (`BR-03`).
 5. Trừ tiền, ghi 1 giao dịch và 1 bút toán trong cùng một transaction database; trả `201`.
 
@@ -363,6 +364,8 @@ Bản phát hành 1.0 không có chức năng tạo nhân viên qua API. Tài kh
 
 > **Vì sao không đặt trong file migration?** File migration nằm trong repo GitHub, nên mật khẩu ghi trong đó sẽ bị lộ (vi phạm mục 3.5). SQL thuần cũng không băm được BCrypt. Flyway chỉ tạo cấu trúc; việc tạo tài khoản do code Java làm lúc khởi động.
 
+Nếu thiếu biến môi trường, ứng dụng vẫn khởi động và ghi cảnh báo vào log.
+
 Ở môi trường `prod` chỉ có tài khoản `ADMIN` khởi tạo, không có `TELLER`. Điều này không thiếu: `ADMIN` làm được mọi việc của `TELLER` (mục 2.3). Chức năng quản lý nhân viên để ở phiên bản sau.
 
 ### 5.11. UC-14 · Cấp lại mật khẩu tạm
@@ -414,7 +417,7 @@ Quy tắc là điều hệ thống **luôn phải đúng**. Mỗi quy tắc cầ
 | BR-05 | Chuyển tiền là "được cả hoặc không có gì": trừ, cộng, ghi giao dịch cùng thành công hoặc cùng hoàn tác | UC-08 |
 | BR-06 | Mọi thay đổi số dư đều tạo 1 giao dịch và bút toán tương ứng. Giao dịch và bút toán không bao giờ bị sửa hay xóa | UC-06, 07, 08 |
 | BR-07 | Tổng tiền chuyển đi từ một tài khoản không quá 50.000.000 VND trong một ngày nghiệp vụ. Chỉ tính giao dịch `type = TRANSFER`; tiền rút tại quầy không tính vào hạn mức | UC-08 |
-| BR-08 | Nạp, rút, chuyển tiền bắt buộc có `Idempotency-Key`. Key duy nhất **theo người tạo**. Lưu kèm mã băm tính trên **dữ liệu đã parse** (DTO, gồm id tài khoản trên URL), không băm chuỗi body gốc, để thứ tự field hay khoảng trắng khác nhau không làm đổi mã băm. Chỉ yêu cầu **thành công** mới được lưu; yêu cầu lỗi được phép thử lại với cùng key | UC-06, 07, 08 |
+| BR-08 | Nạp, rút, chuyển tiền bắt buộc có `Idempotency-Key`. Key duy nhất **theo người tạo**. Lưu kèm mã băm tính trên **dữ liệu đã parse** (DTO, gồm id tài khoản trên URL), không băm chuỗi body gốc, để thứ tự field hay khoảng trắng khác nhau không làm đổi mã băm. Chỉ yêu cầu **thành công** mới được lưu; yêu cầu lỗi được phép thử lại với cùng key. Phải tra key **lại lần nữa sau khi khóa** tài khoản, trước khi kiểm tra trạng thái và số dư | UC-06, 07, 08 |
 | BR-09 | Email và số giấy tờ tùy thân của khách hàng là duy nhất | UC-02 |
 | BR-10 | Khách hàng phải từ đủ 18 tuổi | UC-02 |
 | BR-11 | Số tài khoản gồm 10 chữ số, do hệ thống sinh, duy nhất, không đổi | UC-04 |
@@ -484,7 +487,7 @@ Quan hệ giữa các bảng:
 | `request_hash` | `CHAR(64)` | NOT NULL | Mã băm SHA-256 của dữ liệu đã parse (DTO + id tài khoản trên URL), để phát hiện cùng key khác nội dung (BR-08) |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm giao dịch, không sửa được |
 
-Ràng buộc: `UNIQUE (created_by, idempotency_key)`.
+Ràng buộc: `UNIQUE (created_by, idempotency_key)`; `from_account_id`, `to_account_id` phải khớp với `type`.
 
 #### Bảng `ACCOUNT_ENTRY` (sổ cái)
 | Cột | Kiểu | Ràng buộc | Mô tả |
@@ -495,6 +498,8 @@ Ràng buộc: `UNIQUE (created_by, idempotency_key)`.
 | `amount` | `BIGINT` | NOT NULL, ≠ 0 | Dương: tiền vào; âm: tiền ra |
 | `balance_after` | `BIGINT` | NOT NULL, ≥ 0 | Số dư của tài khoản này ngay sau bút toán (BR-17) |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm ghi |
+
+Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index để tìm bút toán theo giao dịch.
 
 #### Bảng `APP_USER`
 | Cột | Kiểu | Ràng buộc | Mô tả |
@@ -534,7 +539,7 @@ Ràng buộc: `UNIQUE (created_by, idempotency_key)`.
 - Dữ liệu dạng JSON, `Content-Type: application/json`; tên field kiểu `camelCase`.
 - Xác thực bằng header `Authorization: Bearer <token>` (trừ `POST /auth/login`).
 - Số tiền là số nguyên, đơn vị VND. Thời gian dạng ISO-8601 có múi giờ, ví dụ `2026-12-18T09:00:00+07:00`.
-- Nạp, rút, chuyển tiền bắt buộc header `Idempotency-Key` (chuỗi UUID do client sinh).
+- Nạp, rút, chuyển tiền bắt buộc header `Idempotency-Key` (nên là UUID do client sinh; hệ thống chỉ yêu cầu không rỗng và tối đa 64 ký tự). Số tiền có phần lẻ bị từ chối với `400 VALIDATION_ERROR`.
 - URL dùng danh từ số nhiều; hành động thể hiện bằng HTTP method.
 
 ### 8.2. Danh sách endpoint
@@ -769,3 +774,12 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | :---: | :--- | :--- | :--- |
 | 1 | UC-03 chỉ có tên và URL, chưa có đặc tả | Thêm mục 5.13: cách tìm tên, phân trang, dạng danh sách, tài khoản đã đóng | 5.13, 8.2 |
 | 2 | Tra cứu và đếm tài khoản theo khách chưa có index | Thêm index `account(customer_id)` | 7.3 |
+
+### 12.8. Phiên bản 1.8 (khi làm UC-06)
+
+| # | Vấn đề ở bản 1.7 | Đã chốt ở bản 1.8 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Chỉ tra key trước khi khóa: yêu cầu gửi lại đang chờ khóa có thể báo lỗi dù lần đầu đã thành công | Tra lại key sau khi khóa, trước các điều kiện khác | 5.1, 5.2, BR-08 |
+| 2 | Chưa rõ `Idempotency-Key` có bắt buộc đúng dạng UUID không | Không rỗng, tối đa 64 ký tự | 8.1 |
+| 3 | Chưa nói xử lý số tiền có phần lẻ | Từ chối, không làm tròn | 8.1 |
+| 4 | Chưa nói khi thiếu biến môi trường của nhân viên | Vẫn khởi động, ghi cảnh báo | 5.10 |

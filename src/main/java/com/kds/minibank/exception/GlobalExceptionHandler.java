@@ -2,6 +2,7 @@ package com.kds.minibank.exception;
 
 import java.time.Instant;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -13,12 +14,15 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.exc.InputCoercionException;
 import tools.jackson.databind.exc.MismatchedInputException;
 
 @RestControllerAdvice
@@ -82,7 +86,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
-        boolean wrongType = ex.getCause() instanceof MismatchedInputException;
+        boolean wrongType = ex.getCause() instanceof MismatchedInputException
+                || ex.getCause() instanceof InputCoercionException;
         ErrorResponse error = new ErrorResponse(HttpStatus.BAD_REQUEST.value(),
                 wrongType ? "VALIDATION_ERROR" : "INVALID_JSON",
                 wrongType ? "Du lieu sai dinh dang" : "Body khong phai JSON hop le", Instant.now());
@@ -93,18 +98,33 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
             HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
-        String fields = ex.getBindingResult().getFieldErrors().stream()
-                .map(FieldError::getField).distinct().sorted().collect(Collectors.joining(", "));
+        return validationError(ex.getBindingResult().getFieldErrors().stream().map(FieldError::getField), headers);
+    }
+
+    /** Loi rang buoc tren tham so URL, header (co the kem body) cua controller. */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+            HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        return validationError(ex.getParameterValidationResults().stream()
+                .flatMap(result -> result instanceof ParameterErrors errors
+                        ? errors.getFieldErrors().stream().map(FieldError::getField)
+                        : Stream.of(result.getMethodParameter().getParameterName())), headers);
+    }
+
+    private static ResponseEntity<Object> validationError(Stream<String> fields, HttpHeaders headers) {
+        String names = fields.distinct().sorted().collect(Collectors.joining(", "));
         ErrorResponse error = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "VALIDATION_ERROR",
-                "Du lieu khong hop le: " + fields, Instant.now());
+                "Du lieu khong hop le: " + names, Instant.now());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(headers).body(error);
     }
 
     private static HttpStatus statusOf(ErrorCode code) {
         return switch (code) {
-            case CUSTOMER_UNDERAGE -> HttpStatus.BAD_REQUEST;
+            case INVALID_AMOUNT, CUSTOMER_UNDERAGE, IDEMPOTENCY_KEY_REQUIRED -> HttpStatus.BAD_REQUEST;
+            case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
             case CUSTOMER_NOT_FOUND, ACCOUNT_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case EMAIL_ALREADY_EXISTS, ID_NUMBER_ALREADY_EXISTS, ACCOUNT_LIMIT_REACHED -> HttpStatus.CONFLICT;
+            case EMAIL_ALREADY_EXISTS, ID_NUMBER_ALREADY_EXISTS, IDEMPOTENCY_KEY_REUSED,
+                 ACCOUNT_NOT_ACTIVE, ACCOUNT_LIMIT_REACHED -> HttpStatus.CONFLICT;
         };
     }
 
