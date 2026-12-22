@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 1.6 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 1.7 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 22/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -27,6 +27,7 @@
 | 1.4 | 22/12/2026 | Phạm Khương Duy | Sửa theo review trước Sprint 1: tạo `app_user` từ Sprint 1; Flyway chỉ tạo bảng và index; làm rõ 403/404 của UC-05; đồng bộ `api-design.md`. Chi tiết ở mục 12.4 |
 | 1.5 | 22/12/2026 | Phạm Khương Duy | Làm rõ định dạng dữ liệu nhập của UC-02. Chi tiết ở mục 12.5 |
 | 1.6 | 22/12/2026 | Phạm Khương Duy | Chốt cách sinh số tài khoản của UC-04; Flyway được tạo sequence. Chi tiết ở mục 12.6 |
+| 1.7 | 22/12/2026 | Phạm Khương Duy | Thêm đặc tả UC-03 (tìm kiếm, phân trang) và index `account(customer_id)`. Chi tiết ở mục 12.7 |
 
 ---
 
@@ -72,7 +73,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.6" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.7" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -385,6 +386,17 @@ Bản phát hành 1.0 không có chức năng tạo nhân viên qua API. Tài kh
 
 > Trước Sprint 4 chưa có vai trò, nên tài khoản không tồn tại tạm thời trả `404` cho mọi người gọi.
 
+### 5.13. UC-03 · Xem, tìm kiếm khách hàng và tài khoản của khách
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Tác nhân** | TELLER, ADMIN |
+| **Tìm khách hàng** | Theo tên: khớp một phần, không phân biệt hoa thường, **có** phân biệt dấu (`nguyen` không khớp `Nguyễn`). Không gửi tên thì trả toàn bộ khách hàng |
+| **Tài khoản của khách** | Gồm cả tài khoản đã đóng, kèm trạng thái |
+| **Phân trang** | Cả hai danh sách: `page` từ 0 (tối đa 1.000.000), `size` mặc định 20, tối đa 100; sắp xếp theo `id` tăng dần |
+| **Kết quả thành công** | Trả `200` kèm `items`, `page`, `size`, `totalItems`, `totalPages`; không có kết quả thì `items` rỗng |
+| **Ngoại lệ** | `page`, `size` không hợp lệ hoặc tên dài quá 100 ký tự → `400 VALIDATION_ERROR` <br>Xem tài khoản của khách hàng không tồn tại → `404 CUSTOMER_NOT_FOUND` |
+
 ---
 
 ## 6. Quy tắc nghiệp vụ
@@ -509,6 +521,7 @@ Ràng buộc: `UNIQUE (created_by, idempotency_key)`.
 
 | Bảng | Index | Phục vụ |
 | :--- | :--- | :--- |
+| `ACCOUNT` | `(customer_id)` | Tài khoản của khách (UC-03), đếm tài khoản chưa đóng (UC-04, BR-12) |
 | `ACCOUNT_ENTRY` | `(account_id, created_at, id)` | Sao kê theo tài khoản, lọc theo tháng, sắp xếp theo `id` (UC-09) |
 | `ACCOUNT_TRANSACTION` | `(from_account_id, created_at)` | Tính tổng tiền chuyển trong ngày, lọc `type = TRANSFER` (BR-07) |
 | `ACCOUNT_TRANSACTION` | `UNIQUE (created_by, idempotency_key)` | Chống xử lý trùng (BR-08) |
@@ -532,8 +545,8 @@ Ràng buộc: `UNIQUE (created_by, idempotency_key)`.
 | `POST` | `/auth/change-password` | Tất cả (đã đăng nhập) | `200` |
 | `POST` | `/customers` | TELLER, ADMIN | `201` |
 | `POST` | `/customers/{id}/reset-password` | TELLER, ADMIN | `200` |
-| `GET` | `/customers?name={tên}` | TELLER, ADMIN | `200` |
-| `GET` | `/customers/{id}/accounts` | TELLER, ADMIN | `200` |
+| `GET` | `/customers?name=&page=&size=` | TELLER, ADMIN | `200` |
+| `GET` | `/customers/{id}/accounts?page=&size=` | TELLER, ADMIN | `200` |
 | `POST` | `/accounts` | TELLER, ADMIN | `201` |
 | `GET` | `/accounts/{id}` | Tất cả (CUSTOMER: của mình) | `200` |
 | `PATCH` | `/accounts/{id}` | ADMIN | `200` |
@@ -749,3 +762,10 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | :---: | :--- | :--- | :--- |
 | 1 | BR-11 chưa nói sinh số tài khoản theo cách nào | Tăng dần từ `1000000001` bằng sequence; chấp nhận việc đoán được số tài khoản | 5.5 |
 | 2 | Flyway "chỉ tạo bảng và index" nên chưa cho phép sequence | Flyway chỉ tạo cấu trúc: bảng, index, sequence | 3.4, 5.10 |
+
+### 12.7. Phiên bản 1.7 (khi làm UC-03)
+
+| # | Vấn đề ở bản 1.6 | Đã chốt ở bản 1.7 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | UC-03 chỉ có tên và URL, chưa có đặc tả | Thêm mục 5.13: cách tìm tên, phân trang, dạng danh sách, tài khoản đã đóng | 5.13, 8.2 |
+| 2 | Tra cứu và đếm tài khoản theo khách chưa có index | Thêm index `account(customer_id)` | 7.3 |

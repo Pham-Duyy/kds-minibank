@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v1.6](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v1.7](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -20,8 +20,8 @@ Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 | 1 | Đăng nhập | UC-01 | POST | /auth/login | 200 |
 | 2 | Đổi mật khẩu | UC-13 | POST | /auth/change-password | 200 |
 | 3 | Đăng ký khách hàng | UC-02 | POST | /customers | 201 |
-| 4 | Xem, tìm khách hàng theo tên | UC-03 | GET | /customers?name={tên} | 200 |
-| 5 | Xem các tài khoản của khách hàng | UC-03 | GET | /customers/{id}/accounts | 200 |
+| 4 | Xem, tìm khách hàng theo tên | UC-03 | GET | /customers?name=&page=0&size=20 | 200 |
+| 5 | Xem các tài khoản của khách hàng | UC-03 | GET | /customers/{id}/accounts?page=0&size=20 | 200 |
 | 6 | Cấp lại mật khẩu tạm | UC-14 | POST | /customers/{id}/reset-password | 200 |
 | 7 | Mở tài khoản | UC-04 | POST | /accounts | 201 |
 | 8 | Xem một tài khoản | UC-05 | GET | /accounts/{id} | 200 |
@@ -207,6 +207,42 @@ Request body:
 Response thành công (201): cùng cấu trúc với mục 3.5, `balance` là `0`, `status` là `ACTIVE`.
 
 Lỗi nghiệp vụ: `VALIDATION_ERROR`, `CUSTOMER_NOT_FOUND`, `ACCOUNT_LIMIT_REACHED`
+
+### 3.8. Tìm khách hàng
+
+`GET /customers?name=&page=0&size=20` (mọi tham số đều không bắt buộc)
+
+Response thành công (200):
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "fullName": "Nguyen Van A",
+      "dateOfBirth": "2000-01-01",
+      "idNumber": "001200000001",
+      "email": "a@example.com",
+      "phone": "0900000001",
+      "createdAt": "2026-12-22T09:00:00+07:00"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalItems": 1,
+  "totalPages": 1
+}
+```
+
+Lỗi nghiệp vụ: `VALIDATION_ERROR`
+
+### 3.9. Xem các tài khoản của khách hàng
+
+`GET /customers/{id}/accounts?page=0&size=20`
+
+Response thành công (200): cùng khung phân trang với mục 3.8, mỗi phần tử trong `items` có cấu trúc như mục 3.5.
+
+Lỗi nghiệp vụ: `VALIDATION_ERROR`, `CUSTOMER_NOT_FOUND`
 
 ## 4. Định dạng lỗi
 

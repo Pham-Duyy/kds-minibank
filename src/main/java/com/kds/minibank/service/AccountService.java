@@ -2,6 +2,7 @@ package com.kds.minibank.service;
 
 import com.kds.minibank.dto.AccountResponse;
 import com.kds.minibank.dto.OpenAccountRequest;
+import com.kds.minibank.dto.PageResponse;
 import com.kds.minibank.entity.Account;
 import com.kds.minibank.entity.AccountStatus;
 import com.kds.minibank.entity.Customer;
@@ -13,6 +14,8 @@ import com.kds.minibank.repository.CustomerRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,8 +45,7 @@ public class AccountService {
     @Transactional
     public AccountResponse openAccount(OpenAccountRequest request) {
         Customer customer = customerRepository.findByIdForUpdate(request.customerId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.CUSTOMER_NOT_FOUND,
-                        "Khach hang khong ton tai: " + request.customerId()));
+                .orElseThrow(() -> customerNotFound(request.customerId()));
 
         // BR-12: LOCKED van tinh la chua dong
         if (accountRepository.countByCustomerIdAndStatusNot(customer.getId(), AccountStatus.CLOSED)
@@ -56,5 +58,19 @@ public class AccountService {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         return AccountResponse.from(accountRepository.save(
                 new Account(null, accountNumber, customer.getId(), 0L, AccountStatus.ACTIVE, now)));
+    }
+
+    /** UC-03: gom ca tai khoan da dong. */
+    @Transactional(readOnly = true)
+    public PageResponse<AccountResponse> listByCustomer(long customerId, int page, int size) {
+        if (!customerRepository.existsById(customerId)) {
+            throw customerNotFound(customerId);
+        }
+        return PageResponse.from(accountRepository.findByCustomerId(customerId,
+                PageRequest.of(page, size, Sort.by("id"))), AccountResponse::from);
+    }
+
+    private static BusinessException customerNotFound(long customerId) {
+        return new BusinessException(ErrorCode.CUSTOMER_NOT_FOUND, "Khach hang khong ton tai: " + customerId);
     }
 }
