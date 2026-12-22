@@ -23,10 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class CustomerController {
 
-    /** Chan so trang qua lon lam tran vi tri bat dau (page * size) khi truy van. */
-    private static final int MAX_PAGE = 1_000_000;
-    private static final int MAX_SIZE = 100;
-
     private final CustomerService customerService;
     private final AccountService accountService;
 
@@ -44,16 +40,16 @@ public class CustomerController {
     @GetMapping("/customers")
     public PageResponse<CustomerResponse> search(
             @RequestParam(required = false) @Size(max = 100) String name,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_SIZE) int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.MAX_PAGE) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(PageResponse.MAX_SIZE) int size) {
         return customerService.search(name, page, size);
     }
 
     @GetMapping("/customers/{id}/accounts")
     public PageResponse<AccountResponse> listAccounts(
             @PathVariable long id,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_SIZE) int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.MAX_PAGE) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(PageResponse.MAX_SIZE) int size) {
         return accountService.listByCustomer(id, page, size);
     }
 }

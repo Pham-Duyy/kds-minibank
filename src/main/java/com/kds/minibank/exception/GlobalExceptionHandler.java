@@ -122,7 +122,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return switch (code) {
             case INVALID_AMOUNT, CUSTOMER_UNDERAGE, IDEMPOTENCY_KEY_REQUIRED -> HttpStatus.BAD_REQUEST;
             case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
-            case CUSTOMER_NOT_FOUND, ACCOUNT_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CUSTOMER_NOT_FOUND, ACCOUNT_NOT_FOUND, TRANSACTION_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case EMAIL_ALREADY_EXISTS, ID_NUMBER_ALREADY_EXISTS, IDEMPOTENCY_KEY_REUSED,
                  ACCOUNT_NOT_ACTIVE, INSUFFICIENT_BALANCE, ACCOUNT_LIMIT_REACHED -> HttpStatus.CONFLICT;
         };
