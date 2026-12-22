@@ -103,8 +103,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static HttpStatus statusOf(ErrorCode code) {
         return switch (code) {
             case CUSTOMER_UNDERAGE -> HttpStatus.BAD_REQUEST;
-            case ACCOUNT_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case EMAIL_ALREADY_EXISTS, ID_NUMBER_ALREADY_EXISTS -> HttpStatus.CONFLICT;
+            case CUSTOMER_NOT_FOUND, ACCOUNT_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case EMAIL_ALREADY_EXISTS, ID_NUMBER_ALREADY_EXISTS, ACCOUNT_LIMIT_REACHED -> HttpStatus.CONFLICT;
         };
     }
 

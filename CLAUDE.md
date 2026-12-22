@@ -1,7 +1,7 @@
 # CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
 
 > **Nguồn sự thật duy nhất (Single Source of Truth):**
-> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v1.5).
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v1.6).
 > - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
 > - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
 
@@ -38,7 +38,7 @@
    - Sprint 2 và Sprint 3 cần `created_by` (cho Idempotency) và `currentUserId` (kiểm tra quyền sở hữu ở `UC-08`), trong khi JWT chưa làm ở Sprint 2–3.
    - Ở **Sprint 2**, tạo interface `CurrentUserProvider` (implementation tạm đọc header `X-User-Id`). Đến **Sprint 4**, chỉ cần thay implementation đọc từ `SecurityContext` (JWT) mà không phải sửa `Service`.
 7. **Flyway & Khởi tạo nhân viên:**
-   - Flyway chỉ tạo bảng và index. **Cấm** đưa mật khẩu hoặc seed user vào file SQL migration.
+   - Flyway chỉ tạo cấu trúc (bảng, index, sequence). **Cấm** đưa mật khẩu hoặc seed user vào file SQL migration.
    - Tài khoản `ADMIN` (và `TELLER` ở profile `dev`) khởi tạo bằng code Java lúc app start từ biến môi trường (`MINIBANK_ADMIN_*`, `MINIBANK_TELLER_*`), `temp_password_expires_at = NULL`.
 
 ---

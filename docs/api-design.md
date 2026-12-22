@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v1.5](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v1.6](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -191,6 +191,22 @@ Response thành công (201). `temporaryPassword` chỉ xuất hiện **một l�
 ```
 
 Lỗi nghiệp vụ: `VALIDATION_ERROR`, `CUSTOMER_UNDERAGE`, `EMAIL_ALREADY_EXISTS`, `ID_NUMBER_ALREADY_EXISTS`
+
+### 3.7. Mở tài khoản
+
+`POST /accounts`
+
+Request body:
+
+```json
+{
+  "customerId": 1
+}
+```
+
+Response thành công (201): cùng cấu trúc với mục 3.5, `balance` là `0`, `status` là `ACTIVE`.
+
+Lỗi nghiệp vụ: `VALIDATION_ERROR`, `CUSTOMER_NOT_FOUND`, `ACCOUNT_LIMIT_REACHED`
 
 ## 4. Định dạng lỗi
 
