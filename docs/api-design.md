@@ -1,85 +1,73 @@
 # MiniBank – Thiết kế API
 
-Phiên bản: 0.1 · Người viết: Phạm Khương Duy · Ngày: 26/11/2026
+Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
+
+> Tài liệu này bổ sung chi tiết payload cho [SRS v1.4](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
-- Định dạng dữ liệu: JSON (`Content-Type: application/json`)
-- Xác thực: header `Authorization: Bearer <token>`
+- Định dạng dữ liệu: JSON (`Content-Type: application/json`), tên field kiểu `camelCase`
+- Xác thực: header `Authorization: Bearer <token>` (trừ `POST /auth/login`)
+- Nạp, rút, chuyển tiền: bắt buộc header `Idempotency-Key` (chuỗi UUID do client sinh)
 - Số tiền: số nguyên, đơn vị VND (không dùng số thập phân)
-- Thời gian: dạng `2026-11-26T09:00:00`
+- Thời gian: ISO-8601 có múi giờ, ví dụ `2026-12-18T09:00:00+07:00`
 - `{id}` trong URL là số định danh, ví dụ `/accounts/{id}` → `/accounts/1`
 
 ## 2. Danh sách API
 
-### Khách hàng
-
-| # | Chức năng | Method | URL | Thành công |
-|---|---|---|---|---|
-| 1 | Xem danh sách khách hàng | GET | /customers | 200 |
-| 2 | Tìm khách hàng theo tên | GET | /customers?name={tên} | 200 |
-| 3 | Xem thông tin một khách hàng | GET | /customers/{id} | 200 |
-| 4 | Đăng ký khách hàng mới | POST | /customers | 201 |
-| 5 | Xóa khách hàng | DELETE | /customers/{id} | 204 |
-| 6 | Xem các tài khoản của khách hàng | GET | /customers/{id}/accounts | 200 |
-
-### Tài khoản
-
-| # | Chức năng | Method | URL | Thành công |
-|---|---|---|---|---|
-| 7 | Xem danh sách tài khoản | GET | /accounts | 200 |
-| 8 | Xem một tài khoản | GET | /accounts/{id} | 200 |
-| 9 | Mở tài khoản mới | POST | /accounts | 201 |
-| 10 | Cập nhật toàn bộ tài khoản | PUT | /accounts/{id} | 200 |
-| 11 | Khóa / mở khóa tài khoản | PATCH | /accounts/{id} | 200 |
-| 12 | Xóa tài khoản | DELETE | /accounts/{id} | 204 |
-
-### Giao dịch
-
-| # | Chức năng | Method | URL | Thành công |
-|---|---|---|---|---|
-| 13 | Nạp tiền | POST | /accounts/{id}/deposits | 201 |
-| 14 | Rút tiền | POST | /accounts/{id}/withdrawals | 201 |
-| 15 | Chuyển tiền | POST | /transfers | 201 |
-| 16 | Xem lịch sử giao dịch theo tháng | GET | /accounts/{id}/transactions?month=2026-11 | 200 |
-| 17 | Xem chi tiết một giao dịch | GET | /transactions/{id} | 200 |
+| # | Chức năng | Use case | Method | URL | Thành công |
+|---|---|---|---|---|---|
+| 1 | Đăng nhập | UC-01 | POST | /auth/login | 200 |
+| 2 | Đổi mật khẩu | UC-13 | POST | /auth/change-password | 200 |
+| 3 | Đăng ký khách hàng | UC-02 | POST | /customers | 201 |
+| 4 | Xem, tìm khách hàng theo tên | UC-03 | GET | /customers?name={tên} | 200 |
+| 5 | Xem các tài khoản của khách hàng | UC-03 | GET | /customers/{id}/accounts | 200 |
+| 6 | Cấp lại mật khẩu tạm | UC-14 | POST | /customers/{id}/reset-password | 200 |
+| 7 | Mở tài khoản | UC-04 | POST | /accounts | 201 |
+| 8 | Xem một tài khoản | UC-05 | GET | /accounts/{id} | 200 |
+| 9 | Khóa, mở khóa, đóng tài khoản | UC-11, 12 | PATCH | /accounts/{id} | 200 |
+| 10 | Nạp tiền | UC-06 | POST | /accounts/{id}/deposits | 201 |
+| 11 | Rút tiền | UC-07 | POST | /accounts/{id}/withdrawals | 201 |
+| 12 | Chuyển tiền | UC-08 | POST | /transfers | 201 |
+| 13 | Xem lịch sử giao dịch theo tháng | UC-09 | GET | /accounts/{id}/transactions?month=2026-12&page=0&size=20 | 200 |
+| 14 | Xem chi tiết một giao dịch | UC-10 | GET | /transactions/{id} | 200 |
 
 ## 3. Chi tiết API
 
 ### 3.1. Chuyển tiền
 
-`POST /transfers`
+`POST /transfers` (bắt buộc header `Idempotency-Key`)
 
 Request body:
 
 ```json
 {
   "fromAccountId": 1,
-  "toAccountId": 2,
+  "toAccountNumber": "1000000002",
   "amount": 500000,
   "description": "Tra tien an trua"
 }
 ```
 
-Response thành công (201):
+Response thành công (201), `balanceAfter` là số dư của tài khoản nguồn:
 
 ```json
 {
   "transactionId": 1001,
   "type": "TRANSFER",
   "fromAccountId": 1,
-  "toAccountId": 2,
+  "toAccountNumber": "1000000002",
   "amount": 500000,
-  "status": "SUCCESS",
-  "createdAt": "2026-11-26T09:00:00"
+  "balanceAfter": 1500000,
+  "createdAt": "2026-12-18T09:00:00+07:00"
 }
 ```
 
-Lỗi có thể gặp: `INVALID_AMOUNT`, `SAME_ACCOUNT_TRANSFER`, `SOURCE_ACCOUNT_NOT_FOUND`, `DESTINATION_ACCOUNT_NOT_FOUND`, `INSUFFICIENT_BALANCE`, `ACCOUNT_ACCESS_DENIED`
+Lỗi nghiệp vụ: `IDEMPOTENCY_KEY_REQUIRED`, `INVALID_AMOUNT`, `SAME_ACCOUNT_TRANSFER`, `ACCOUNT_ACCESS_DENIED`, `DESTINATION_ACCOUNT_NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `ACCOUNT_NOT_ACTIVE`, `INSUFFICIENT_BALANCE`, `DAILY_LIMIT_EXCEEDED`
 
 ### 3.2. Rút tiền
 
-`POST /accounts/{id}/withdrawals`
+`POST /accounts/{id}/withdrawals` (bắt buộc header `Idempotency-Key`)
 
 Request body:
 
@@ -98,16 +86,16 @@ Response thành công (201):
   "accountId": 1,
   "type": "WITHDRAWAL",
   "amount": 300000,
-  "status": "SUCCESS",
-  "createdAt": "2026-11-26T09:00:00"
+  "balanceAfter": 1200000,
+  "createdAt": "2026-12-18T09:05:00+07:00"
 }
 ```
 
-Lỗi có thể gặp: `INVALID_AMOUNT`, `ACCOUNT_NOT_FOUND`, `INSUFFICIENT_BALANCE`
+Lỗi nghiệp vụ: `IDEMPOTENCY_KEY_REQUIRED`, `INVALID_AMOUNT`, `ACCOUNT_NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `ACCOUNT_NOT_ACTIVE`, `INSUFFICIENT_BALANCE`
 
 ### 3.3. Nạp tiền
 
-`POST /accounts/{id}/deposits`
+`POST /accounts/{id}/deposits` (bắt buộc header `Idempotency-Key`)
 
 Request body:
 
@@ -126,50 +114,59 @@ Response thành công (201):
   "accountId": 1,
   "type": "DEPOSIT",
   "amount": 2000000,
-  "status": "SUCCESS",
-  "createdAt": "2026-11-26T09:00:00"
+  "balanceAfter": 3200000,
+  "createdAt": "2026-12-18T09:10:00+07:00"
 }
 ```
 
-Lỗi có thể gặp: `INVALID_AMOUNT`, `ACCOUNT_NOT_FOUND`
+Lỗi nghiệp vụ: như rút tiền, trừ `INSUFFICIENT_BALANCE`
 
-### 3.4. Khóa / mở khóa tài khoản
+### 3.4. Khóa, mở khóa, đóng tài khoản
 
 `PATCH /accounts/{id}`
 
-Request body (khóa: `LOCKED`, mở khóa: `ACTIVE`):
+Request body (`status`: `LOCKED`, `ACTIVE` hoặc `CLOSED`; `reason` bắt buộc):
 
 ```json
 {
-  "status": "LOCKED"
+  "status": "LOCKED",
+  "reason": "Khach bao mat giay to"
 }
 ```
 
 Response thành công (200): thông tin tài khoản sau khi cập nhật.
 
-## 4. Mã lỗi
+Lỗi nghiệp vụ: `ACCOUNT_NOT_FOUND`, `INVALID_STATUS_TRANSITION`, `ACCOUNT_BALANCE_NOT_ZERO`
 
-| errorCode | Status | Khi nào xảy ra |
-|---|---|---|
-| INVALID_JSON | 400 | Body gửi lên không phải JSON hợp lệ |
-| INVALID_AMOUNT | 400 | Số tiền nhỏ hơn hoặc bằng 0 |
-| SAME_ACCOUNT_TRANSFER | 400 | Tài khoản gửi và tài khoản nhận trùng nhau |
-| UNAUTHENTICATED | 401 | Chưa đăng nhập hoặc token hết hạn |
-| ACCOUNT_ACCESS_DENIED | 403 | Người đăng nhập không có quyền với tài khoản này |
-| ACCOUNT_NOT_FOUND | 404 | Tài khoản không tồn tại |
-| SOURCE_ACCOUNT_NOT_FOUND | 404 | Tài khoản gửi không tồn tại |
-| DESTINATION_ACCOUNT_NOT_FOUND | 404 | Tài khoản nhận không tồn tại |
-| EMAIL_ALREADY_EXISTS | 409 | Email khách hàng đã được dùng |
-| INSUFFICIENT_BALANCE | 409 | Số dư không đủ để rút hoặc chuyển tiền |
+### 3.5. Xem một tài khoản
 
-Mẫu response lỗi:
+`GET /accounts/{id}`
+
+Response thành công (200):
 
 ```json
 {
-  "status": "ERROR",
+  "id": 1,
+  "accountNumber": "1000000001",
+  "customerId": 1,
+  "balance": 2000000,
+  "status": "ACTIVE",
+  "createdAt": "2026-12-18T09:00:00+07:00"
+}
+```
+
+Khi tài khoản không tồn tại: `CUSTOMER` nhận `403 ACCOUNT_ACCESS_DENIED`; `TELLER`, `ADMIN` nhận `404 ACCOUNT_NOT_FOUND` (SRS mục 5.12).
+
+## 4. Định dạng lỗi
+
+Bảng mã lỗi đầy đủ: SRS mục 8.4. Mẫu response lỗi:
+
+```json
+{
+  "status": 409,
   "errorCode": "INSUFFICIENT_BALANCE",
   "message": "So du tai khoan khong du de thuc hien giao dich",
-  "timestamp": "2026-11-26T09:00:00"
+  "timestamp": "2026-12-18T09:00:00+07:00"
 }
 ```
 
@@ -177,17 +174,16 @@ Quy tắc: không bao giờ trả stack trace hoặc thông tin bên trong serve
 
 ## 5. Quyết định đã chốt
 
-### 5.1. Chuyển tiền cho chính tài khoản của mình
+### 5.1. Chuyển tiền cho chính tài khoản nguồn
 
-**Vấn đề:** Khi `fromAccountId` trùng `toAccountId`, hệ thống xử lý như thế nào?
+- Không cho phép; trả `400 SAME_ACCOUNT_TRANSFER` (`BR-04`).
+- Client gửi id tài khoản nguồn nhưng gửi **số tài khoản** đích, nên chỉ so sánh được sau khi đã tìm ra id tài khoản đích trong database, trước khi khóa bản ghi.
+- Bản 0.1 so sánh ngay từ request vì khi đó cả hai đều là id; cách đó không còn dùng được.
 
-**Quyết định:**
+## 6. Thay đổi so với bản 0.1
 
-- Không cho phép giao dịch chuyển tiền cho chính tài khoản của mình.
-- HTTP Status: `400 Bad Request`
-- errorCode: `SAME_ACCOUNT_TRANSFER`
-- Nhóm lỗi: Input Validation
-
-**Lý do:** Có thể phát hiện lỗi ngay từ request bằng cách so sánh `fromAccountId` và `toAccountId`, không cần truy vấn Database. Giao dịch này không tạo ra giá trị thực tế và có thể làm phát sinh lịch sử giao dịch không cần thiết.
-
-**Kết luận:** Backend cần kiểm tra tính hợp lệ của dữ liệu đầu vào trước khi thực hiện các bước xử lý nghiệp vụ tiếp theo.
+- Chuyển tiền dùng `toAccountNumber` thay cho `toAccountId`; bỏ mã `SOURCE_ACCOUNT_NOT_FOUND`.
+- Thêm header `Idempotency-Key`, field `balanceAfter`; bỏ field `status` trong response giao dịch.
+- Thêm API đăng nhập, đổi mật khẩu, cấp lại mật khẩu tạm; `PATCH /accounts/{id}` thêm `reason` và `CLOSED`.
+- Bỏ các API không có trong SRS: `GET /customers/{id}`, `DELETE /customers/{id}`, `GET /accounts`, `PUT /accounts/{id}`, `DELETE /accounts/{id}`.
+- `status` trong response lỗi là mã HTTP dạng số, không phải chuỗi `"ERROR"`.

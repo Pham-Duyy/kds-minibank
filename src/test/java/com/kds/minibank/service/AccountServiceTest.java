@@ -1,0 +1,54 @@
+package com.kds.minibank.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
+
+import com.kds.minibank.dto.AccountResponse;
+import com.kds.minibank.entity.Account;
+import com.kds.minibank.entity.AccountStatus;
+import com.kds.minibank.exception.AccountNotFoundException;
+import com.kds.minibank.repository.AccountRepository;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class AccountServiceTest {
+
+    @Mock
+    AccountRepository accountRepository;
+
+    @InjectMocks
+    AccountService accountService;
+
+    @Test
+    void getAccount_found_returnsAllFields() {
+        Instant created = Instant.parse("2026-12-18T02:00:00Z");
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(
+                new Account(1L, "1000000001", 7L, 1_500_000L, AccountStatus.ACTIVE, created)));
+
+        AccountResponse r = accountService.getAccount(1L);
+
+        assertThat(r.id()).isEqualTo(1L);
+        assertThat(r.accountNumber()).isEqualTo("1000000001");
+        assertThat(r.customerId()).isEqualTo(7L);
+        assertThat(r.balance()).isEqualTo(1_500_000L);
+        assertThat(r.status()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(r.createdAt()).isEqualTo(created);
+    }
+
+    @Test
+    void getAccount_notFound_throwsAccountNotFound() {
+        when(accountRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> accountService.getAccount(999L))
+                .isInstanceOf(AccountNotFoundException.class)
+                .extracting(e -> ((AccountNotFoundException) e).getErrorCode())
+                .isEqualTo("ACCOUNT_NOT_FOUND");
+    }
+}

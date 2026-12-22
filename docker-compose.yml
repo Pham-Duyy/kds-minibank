@@ -1,0 +1,21 @@
+# Database cho may lap trinh vien. Container minibank-app se them o Sprint 5.
+services:
+  minibank-db:
+    image: postgres:17
+    container_name: minibank-db
+    environment:
+      POSTGRES_DB: minibank
+      POSTGRES_USER: ${MINIBANK_DB_USERNAME:?Hay tao file .env tu .env.example}
+      POSTGRES_PASSWORD: ${MINIBANK_DB_PASSWORD:?Hay tao file .env tu .env.example}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - minibank-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  minibank-db-data:

@@ -1,0 +1,734 @@
+# MiniBank — Tài liệu đặc tả yêu cầu phần mềm (SRS)
+
+**KDS – KHƯƠNG DUY SOFTWARE**
+
+| Thuộc tính | Giá trị |
+| :--- | :--- |
+| **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
+| **Phiên bản** | 1.4 (đặc tả cho bản phát hành 1.0) |
+| **Ngày** | 22/12/2026 |
+| **Người soạn** | Phạm Khương Duy |
+| **Trạng thái** | Bản nháp chờ duyệt |
+| **Mã nguồn** | `github.com/Pham-Duyy/kds-minibank` |
+
+> *Ghi chú: MiniBank là dự án cá nhân, xây dựng trong chương trình tự đào tạo Java Backend (mô hình "công ty giả lập" KDS). Tài liệu được viết theo cấu trúc SRS của dự án phần mềm thực tế.*
+
+---
+
+## Lịch sử phiên bản
+
+| Phiên bản | Ngày | Người thực hiện | Nội dung thay đổi |
+| :--- | :--- | :--- | :--- |
+| 0.1 | 26/11/2026 | Phạm Khương Duy | Thiết kế API ban đầu (`docs/api-design.md`) |
+| 1.0 | 18/12/2026 | Phạm Khương Duy | Bản SRS đầy đủ: kiến trúc, use case, quy tắc nghiệp vụ, mô hình dữ liệu, kế hoạch sprint |
+| 1.1 | 21/12/2026 | Phạm Khương Duy | Sửa theo kết quả review: thống nhất phân quyền; thêm sổ cái `ACCOUNT_ENTRY`; idempotency đầy đủ; khóa bản ghi trước khi kiểm tra; múi giờ; đổi tên bảng; mật khẩu tạm và UC-13 Đổi mật khẩu. Chi tiết ở mục 12.1 |
+| 1.2 | 21/12/2026 | Phạm Khương Duy | Sửa theo review vòng 2: chuyển tiền theo số tài khoản; khóa khách hàng khi mở tài khoản; token sau đổi mật khẩu; tài khoản khởi tạo; UC-14 Cấp lại mật khẩu; bảng chuyển trạng thái; làm rõ hạn mức, `request_hash`, thứ tự 403/404, sắp xếp bút toán. Chi tiết ở mục 12.2 |
+| 1.3 | 21/12/2026 | Phạm Khương Duy | Sửa theo review vòng 3: chuyển kiểm tra nguồn ≠ đích xuống sau khi tìm tài khoản đích; `request_hash` băm trên DTO; ghi rõ nhân viên ở prod và các hạn chế đã biết; sửa ERD. Chi tiết ở mục 12.3 |
+| 1.4 | 22/12/2026 | Phạm Khương Duy | Sửa theo review trước Sprint 1: tạo `app_user` từ Sprint 1; Flyway chỉ tạo bảng và index; làm rõ 403/404 của UC-05; đồng bộ `api-design.md`. Chi tiết ở mục 12.4 |
+
+---
+
+## Mục lục
+
+1. [Giới thiệu](#1-giới-thiệu)
+2. [Tổng quan hệ thống](#2-tổng-quan-hệ-thống)
+3. [Kiến trúc hệ thống](#3-kiến-trúc-hệ-thống)
+4. [Danh sách chức năng](#4-danh-sách-chức-năng)
+5. [Đặc tả use case](#5-đặc-tả-use-case)
+6. [Quy tắc nghiệp vụ](#6-quy-tắc-nghiệp-vụ)
+7. [Mô hình dữ liệu](#7-mô-hình-dữ-liệu)
+8. [Thiết kế API](#8-thiết-kế-api)
+9. [Yêu cầu phi chức năng](#9-yêu-cầu-phi-chức-năng)
+10. [Quy trình phát triển và kế hoạch phát hành](#10-quy-trình-phát-triển-và-kế-hoạch-phát-hành)
+11. [Câu hỏi còn mở](#11-câu-hỏi-còn-mở)
+12. [Lịch sử thay đổi sau review](#12-lịch-sử-thay-đổi-sau-review)
+
+---
+
+## 1. Giới thiệu
+
+### 1.1. Mục đích
+Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả **làm thế nào**. Đây là căn cứ chung cho mọi người tham gia dự án: khi có tranh luận về nghiệp vụ, câu trả lời nằm trong tài liệu này.
+
+### 1.2. Đối tượng đọc
+
+| Người đọc | Dùng tài liệu để |
+| :--- | :--- |
+| Developer | Biết cần xây dựng chức năng nào, theo quy tắc nào, trả về lỗi gì |
+| Tester | Viết test case cho từng luồng chính, ngoại lệ và quy tắc nghiệp vụ |
+| BA / Khách hàng | Xác nhận hệ thống hiểu đúng yêu cầu, chốt các câu hỏi còn mở |
+| Nhà tuyển dụng / Reviewer | Hiểu phạm vi, kiến trúc và chất lượng tư duy của dự án |
+
+### 1.3. Phạm vi
+
+| Trong phạm vi (làm) | Ngoài phạm vi (không làm ở bản phát hành 1.0) |
+| :--- | :--- |
+| Quản lý khách hàng | Giao diện web, ứng dụng mobile (chỉ xây dựng backend REST API) |
+| Mở, khóa, mở khóa, đóng tài khoản thanh toán | Chuyển tiền liên ngân hàng |
+| Nạp tiền, rút tiền tại quầy | Thẻ ATM, thẻ tín dụng |
+| Chuyển tiền nội bộ giữa các tài khoản MiniBank | Cho vay, tiết kiệm có kỳ hạn, tính lãi |
+| Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
+| Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
+
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.4" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+
+### 1.4. Thuật ngữ
+
+| Thuật ngữ | Ý nghĩa |
+| :--- | :--- |
+| Khách hàng (Customer) | Người có tài khoản tại MiniBank |
+| Tài khoản (Account) | Tài khoản thanh toán chứa tiền của khách, có số tài khoản và số dư |
+| Giao dịch (Transaction) | Một nghiệp vụ tiền: nạp, rút hoặc chuyển tiền. Lưu ở bảng `ACCOUNT_TRANSACTION` |
+| Bút toán (Entry) | Một dòng biến động số dư của MỘT tài khoản (+ hoặc −) kèm số dư sau giao dịch. Chuyển tiền tạo 2 bút toán, nạp/rút tạo 1. Lưu ở bảng `ACCOUNT_ENTRY` (sổ cái) |
+| Tài khoản nguồn / đích | Tài khoản bị trừ tiền / được cộng tiền khi chuyển |
+| Use case (UC) | Một chức năng nhìn từ phía người dùng, ví dụ "Chuyển tiền" |
+| Quy tắc nghiệp vụ (BR) | Điều hệ thống luôn phải tuân theo, bất kể ai gọi API nào |
+| JWT | Chuỗi token chứng minh người dùng đã đăng nhập, gửi kèm mỗi request |
+| Idempotency key | Mã duy nhất gửi kèm yêu cầu giao dịch, giúp hệ thống không xử lý một yêu cầu hai lần |
+| Transaction database | Nhóm thao tác ghi dữ liệu "được cả hoặc không có gì": cùng thành công hoặc cùng hoàn tác |
+| Khóa bản ghi | Câu lệnh `SELECT ... FOR UPDATE`: giữ một dòng dữ liệu, các thao tác ghi khác lên dòng đó phải chờ đến khi transaction hiện tại kết thúc |
+| Ngày nghiệp vụ | Một ngày tính từ 00:00 đến 23:59:59 theo giờ Việt Nam (`Asia/Ho_Chi_Minh`) |
+
+### 1.5. Tài liệu liên quan
+- `docs/api-design.md`: thiết kế API chi tiết, trong repo `kds-minibank`
+- `README.md`: hướng dẫn cài đặt và chạy dự án
+
+---
+
+## 2. Tổng quan hệ thống
+
+### 2.1. Mô tả
+MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý khách hàng và tài khoản thanh toán, xử lý nạp, rút, chuyển tiền nội bộ, lưu lịch sử giao dịch đầy đủ. Mọi chức năng được cung cấp qua REST API, để bất kỳ ứng dụng nào (web, mobile, công cụ nội bộ) cũng có thể kết nối.
+
+Điểm cốt lõi của hệ thống là **tính đúng đắn của tiền**: số dư không bao giờ sai, không âm, không bị trừ hai lần, và mọi biến động đều truy vết được.
+
+### 2.2. Tác nhân
+
+| Vai trò | Là ai | Công việc chính |
+| :--- | :--- | :--- |
+| **CUSTOMER** (Khách hàng) | Người có tài khoản tại MiniBank | Xem tài khoản, lịch sử của chính mình; chuyển tiền từ tài khoản của mình |
+| **TELLER** (Giao dịch viên) | Nhân viên tại quầy | Đăng ký khách hàng, mở tài khoản, nạp và rút tiền cho khách |
+| **ADMIN** (Quản trị viên) | Nhân viên quản lý | Mọi việc của TELLER; thêm khóa, mở khóa, đóng tài khoản; xem toàn bộ dữ liệu |
+
+### 2.3. Bảng phân quyền
+
+| Chức năng | CUSTOMER | TELLER | ADMIN |
+| :--- | :---: | :---: | :---: |
+| Đăng ký, xem danh sách khách hàng | ✗ | ✓ | ✓ |
+| Mở tài khoản | ✗ | ✓ | ✓ |
+| Xem tài khoản, số dư | Chỉ của mình | ✓ | ✓ |
+| Nạp tiền, rút tiền | ✗ | ✓ | ✓ |
+| Chuyển tiền | Từ tài khoản của mình | ✗ | ✗ |
+| Xem lịch sử giao dịch | Chỉ của mình | ✓ | ✓ |
+| Khóa, mở khóa, đóng tài khoản | ✗ | ✗ | ✓ |
+| Đổi mật khẩu của chính mình | ✓ | ✓ | ✓ |
+| Cấp lại mật khẩu tạm cho khách | ✗ | ✓ | ✓ |
+
+Bảng này là **nguồn duy nhất** về phân quyền. Cột "Tác nhân" ở mục 4, mục 5 và cột "Vai trò" ở mục 8.2 phải khớp với bảng này.
+
+> **Quy ước:** chưa đăng nhập → `401 UNAUTHENTICATED`; đã đăng nhập nhưng không có quyền → `403 ACCESS_DENIED`; còn dùng mật khẩu tạm → `403 PASSWORD_CHANGE_REQUIRED` với mọi API trừ đăng nhập và đổi mật khẩu.
+
+---
+
+## 3. Kiến trúc hệ thống
+
+### 3.1. Kiến trúc tổng thể
+MiniBank theo kiến trúc **phân lớp (layered architecture)** trên nền Spring Boot. Một request đi qua lần lượt các lớp từ ngoài vào trong; mỗi lớp chỉ làm một việc và chỉ gọi lớp ngay dưới nó.
+
+Luồng tổng quát:
+`Client (HTTPS/JSON + Bearer token)` → `Spring Security Filter (xác thực JWT, kiểm tra quyền theo vai trò)` → `Controller (@RestController: nhận request, validate DTO, trả JSON)` → `Service (@Service: quy tắc nghiệp vụ BR-xx, @Transactional)` → `Repository (Spring Data JPA / Hibernate)` → `PostgreSQL 17`.
+
+Nếu có lỗi ở bất kỳ đâu, `GlobalExceptionHandler (@ControllerAdvice)` đổi lỗi thành response chuẩn (`status` + `errorCode`), không để lộ thông tin bên trong. `Logging (SLF4J)` ghi nhật ký request.
+
+### 3.2. Trách nhiệm từng lớp
+
+| Lớp | Làm gì | Không được làm |
+| :--- | :--- | :--- |
+| Security Filter | Đọc JWT, xác định người gọi và vai trò, chặn request không hợp lệ | Xử lý nghiệp vụ |
+| Controller | Nhận request, kiểm tra định dạng dữ liệu (DTO + `@Valid`), gọi Service, trả JSON và status | Chứa logic nghiệp vụ, gọi thẳng Repository |
+| Service | Áp dụng quy tắc nghiệp vụ `BR-xx`, quản lý transaction database (`@Transactional`) | Biết về HTTP (status code, request) |
+| Repository | Đọc, ghi dữ liệu qua Spring Data JPA | Quyết định nghiệp vụ |
+| Exception Handler | Đổi mọi lỗi thành response chuẩn | Trả stack trace cho client |
+
+### 3.3. Cấu trúc mã nguồn
+Mã nguồn chia theo lớp, tất cả nằm dưới package gốc `com.kds.minibank` để Spring quét được.
+
+```text
+kds-minibank/
+├── docs/                         tài liệu thiết kế
+├── src/main/java/com/kds/minibank/
+│   ├── MinibankApplication.java  điểm khởi động
+│   ├── controller/               nhận request (AccountController, TransferController, ...)
+│   ├── service/                  nghiệp vụ (AccountService, TransferService, ...)
+│   ├── repository/               truy cập dữ liệu (AccountRepository, ...)
+│   ├── entity/                   ánh xạ bảng (Account, AccountTransaction, AccountEntry, ...)
+│   ├── dto/                      dữ liệu vào/ra API (TransferRequest, ...)
+│   ├── exception/                lỗi nghiệp vụ + GlobalExceptionHandler
+│   └── config/                   cấu hình Security, JWT, ...
+├── src/main/resources/application.yml
+├── src/test/java/...             unit test, integration test
+├── Dockerfile, docker-compose.yml
+└── pom.xml
+```
+
+### 3.4. Công nghệ sử dụng
+
+| Thành phần | Công nghệ | Vai trò | Lý do chọn |
+| :--- | :--- | :--- | :--- |
+| Ngôn ngữ | Java 21 (LTS) | Ngôn ngữ chính | Bản hỗ trợ dài hạn, có record, pattern matching |
+| Framework | Spring Boot | Khung ứng dụng, IoC/DI, web server nhúng | Tiêu chuẩn phổ biến cho Java backend |
+| Truy cập dữ liệu | Spring Data JPA, Hibernate | Ánh xạ bảng sang đối tượng Java | Viết ít SQL lặp lại, quản lý transaction dễ |
+| Cơ sở dữ liệu | PostgreSQL 17 | Lưu dữ liệu | Ổn định, hỗ trợ transaction và khóa bản ghi tốt |
+| Quản lý schema | Flyway | Tạo, sửa bảng bằng file migration có đánh số; chỉ tạo bảng và index, không tạo dữ liệu người dùng (mục 5.10) | Mọi máy có cùng cấu trúc database, có lịch sử thay đổi |
+| Bảo mật | Spring Security, JWT, BCrypt | Đăng nhập, phân quyền, băm mật khẩu | Giải pháp chuẩn của hệ sinh thái Spring |
+| Kiểm tra dữ liệu | Bean Validation | Kiểm tra request (`@NotNull`, `@Positive`, ...) | Khai báo ngắn gọn ngay trên DTO |
+| Kiểm thử | JUnit 5, Mockito | Unit test tầng Service | Bộ công cụ test chuẩn của Java |
+| Build | Maven (Maven Wrapper) | Quản lý thư viện, đóng gói | Ai cũng build được, không cần cài Maven |
+| Đóng gói, triển khai | Docker, Docker Compose | Chạy ứng dụng và database đồng nhất mọi máy | Môi trường dev giống môi trường thật |
+| CI/CD | GitHub Actions | Tự build, test mỗi Pull Request | Tích hợp sẵn với GitHub |
+| Kiểm thử API | Postman | Gọi thử API trong quá trình phát triển | Trực quan, dễ chia sẻ bộ request |
+| Quản lý mã nguồn | Git, GitHub | Nhánh, Pull Request, review | Quy trình làm việc nhóm chuẩn |
+
+### 3.5. Kiến trúc triển khai
+Hệ thống chạy bằng Docker Compose gồm 2 container: `minibank-app` (ứng dụng Spring Boot, cổng 8080) và `minibank-db` (PostgreSQL, cổng 5432, chỉ cho `minibank-app` kết nối). Dữ liệu PostgreSQL lưu trên volume để không mất khi khởi động lại.
+
+| Môi trường | Mục đích | Cấu hình |
+| :--- | :--- | :--- |
+| `dev` | Máy lập trình viên | Profile `dev`, log chi tiết, dữ liệu mẫu |
+| `prod` | Máy chủ triển khai | Profile `prod`, log mức INFO, thông tin nhạy cảm đọc từ biến môi trường |
+
+> **Bảo mật cấu hình:** mật khẩu database và khóa ký JWT **không bao giờ** ghi trong mã nguồn hay đưa lên GitHub; chỉ đọc từ biến môi trường.
+
+---
+
+## 4. Danh sách chức năng
+
+Mức ưu tiên: **Must** = bắt buộc trong bản phát hành 1.0; **Should** = nên có; **Could** = làm nếu còn thời gian.
+
+| Mã | Chức năng | Tác nhân | Ưu tiên | API |
+| :--- | :--- | :--- | :--- | :--- |
+| UC-01 | Đăng nhập | Tất cả | Must | `POST /auth/login` |
+| UC-02 | Đăng ký khách hàng | TELLER, ADMIN | Must | `POST /customers` |
+| UC-03 | Xem, tìm kiếm khách hàng và tài khoản của khách | TELLER, ADMIN | Should | `GET /customers`, `GET /customers/{id}/accounts` |
+| UC-04 | Mở tài khoản thanh toán | TELLER, ADMIN | Must | `POST /accounts` |
+| UC-05 | Xem thông tin, số dư tài khoản | Tất cả | Must | `GET /accounts/{id}` |
+| UC-06 | Nạp tiền | TELLER, ADMIN | Must | `POST /accounts/{id}/deposits` |
+| UC-07 | Rút tiền | TELLER, ADMIN | Must | `POST /accounts/{id}/withdrawals` |
+| UC-08 | Chuyển tiền nội bộ | CUSTOMER | Must | `POST /transfers` |
+| UC-09 | Xem lịch sử giao dịch | Tất cả | Must | `GET /accounts/{id}/transactions` |
+| UC-10 | Xem chi tiết giao dịch | Tất cả | Should | `GET /transactions/{id}` |
+| UC-11 | Khóa, mở khóa tài khoản | ADMIN | Must | `PATCH /accounts/{id}` |
+| UC-12 | Đóng tài khoản | ADMIN | Could | `PATCH /accounts/{id}` |
+| UC-13 | Đổi mật khẩu | Tất cả | Must | `POST /auth/change-password` |
+| UC-14 | Cấp lại mật khẩu tạm cho khách | TELLER, ADMIN | Must | `POST /customers/{id}/reset-password` |
+
+---
+
+## 5. Đặc tả use case
+
+Mỗi use case gồm: tác nhân, điều kiện trước, luồng chính, ngoại lệ và kết quả. Mã `BR-xx` tham chiếu mục 6; mã lỗi tham chiếu mục 8.4.
+
+### 5.1. UC-08 · Chuyển tiền nội bộ
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Tác nhân** | CUSTOMER |
+| **Mục đích** | Chuyển tiền từ tài khoản của mình sang một tài khoản MiniBank khác |
+| **Điều kiện trước** | Khách đã đăng nhập; tài khoản nguồn thuộc về khách |
+| **Kết quả thành công** | Nguồn bị trừ, đích được cộng đúng cùng số tiền; tạo 1 giao dịch `TRANSFER` và 2 bút toán; trả `201` |
+| **Quy tắc áp dụng** | BR-01 đến BR-08, BR-16, BR-17, BR-18 |
+
+**Luồng chính (8 bước):**
+1. Khách gửi id tài khoản nguồn (tài khoản của mình), **số tài khoản đích** (10 chữ số, vì khách không biết id nội bộ của người khác), số tiền, nội dung; header bắt buộc `Idempotency-Key`.
+2. Hệ thống kiểm tra dữ liệu đầu vào: có header (`400 IDEMPOTENCY_KEY_REQUIRED`), số tiền hợp lệ (`BR-01` → `400 INVALID_AMOUNT`).
+3. Hệ thống tra `Idempotency-Key` của người dùng này (`BR-08`): chưa có → đi tiếp; đã có và cùng nội dung → trả kết quả cũ (`201`); đã có nhưng khác nội dung → báo lỗi (`409 IDEMPOTENCY_KEY_REUSED`).
+4. Hệ thống kiểm tra tài khoản nguồn tồn tại và thuộc về khách. Không tồn tại cũng trả `403 ACCOUNT_ACCESS_DENIED`, để người ngoài không dò được tài khoản nào tồn tại. Bước này đặt trước bước khóa được, vì chủ tài khoản không bao giờ thay đổi.
+5. Hệ thống tìm tài khoản đích theo `toAccountNumber`. Không thấy → `404 DESTINATION_ACCOUNT_NOT_FOUND`. Có id rồi mới so được với tài khoản nguồn: trùng (`id đích == id nguồn`) → `400 SAME_ACCOUNT_TRANSFER` (`BR-04`). Sau đó hệ thống **khóa** hai bản ghi bằng `SELECT ... FOR UPDATE`, theo thứ tự `id` tăng dần (`BR-16`).
+6. **Trên dữ liệu vừa khóa**, hệ thống kiểm tra: cả hai đang `ACTIVE` (`BR-02` → `409 ACCOUNT_NOT_ACTIVE`), số dư đủ (`BR-03` → `409 INSUFFICIENT_BALANCE`), chưa vượt hạn mức ngày (`BR-07` → `409 DAILY_LIMIT_EXCEEDED`).
+7. Trong cùng transaction database: trừ nguồn, cộng đích, ghi 1 `ACCOUNT_TRANSACTION` và 2 `ACCOUNT_ENTRY` có `balance_after` (`BR-05`, `BR-06`, `BR-17`).
+8. Hệ thống trả thông tin giao dịch, status `201`.
+
+**Ngoại lệ:**
+
+| Bước | Tình huống | Kết quả |
+| :--- | :--- | :--- |
+| 2 | Thiếu header `Idempotency-Key` | `400 IDEMPOTENCY_KEY_REQUIRED` |
+| 2 | Số tiền ≤ 0 hoặc vượt mức tối đa | `400 INVALID_AMOUNT` |
+| 3 | Gửi lại cùng key, cùng nội dung | Không chuyển lần hai; trả kết quả lần đầu, status `201` |
+| 3 | Gửi lại cùng key, khác nội dung | `409 IDEMPOTENCY_KEY_REUSED` |
+| 3 | Lần trước bị lỗi (ví dụ số dư không đủ) | Lần trước không ghi gì, nên xử lý lại từ đầu như yêu cầu mới |
+| 4 | Tài khoản nguồn không tồn tại hoặc không thuộc về khách | `403 ACCOUNT_ACCESS_DENIED` |
+| 5 | Không có tài khoản đích với số tài khoản đã gửi | `404 DESTINATION_ACCOUNT_NOT_FOUND` |
+| 5 | Số tài khoản đích chính là tài khoản nguồn | `400 SAME_ACCOUNT_TRANSFER` |
+| 6 | Một trong hai tài khoản bị khóa hoặc đã đóng | `409 ACCOUNT_NOT_ACTIVE` |
+| 6 | Số dư không đủ | `409 INSUFFICIENT_BALANCE` |
+| 6 | Vượt hạn mức chuyển trong ngày | `409 DAILY_LIMIT_EXCEEDED` |
+| 7 | Hai yêu cầu cùng key đến cùng lúc | Ràng buộc `UNIQUE` chặn yêu cầu thứ hai. Hệ thống bắt lỗi trùng khóa, đọc lại giao dịch của yêu cầu đầu trong **transaction mới** và trả kết quả đó, không trả 500 |
+| 7 | Lỗi giữa chừng (ví dụ mất kết nối database) | Hoàn tác toàn bộ, không tài khoản nào thay đổi |
+
+> **Vì sao phải khóa TRƯỚC rồi mới kiểm tra?** Nếu kiểm tra trước rồi mới khóa, giữa hai bước đó admin có thể khóa tài khoản, hoặc một giao dịch khác có thể trừ tiền. Giao dịch vẫn chạy tiếp vì nó đã "kiểm tra xong". Lỗi này gọi là *check-then-act*. Khóa trước thì mọi thao tác ghi khác lên hai tài khoản phải chờ, nên điều kiện đã kiểm tra vẫn đúng đến lúc ghi. Khóa theo thứ tự `id` tăng dần để hai giao dịch ngược chiều (`A→B` và `B→A`) không chờ nhau mãi (*deadlock*).
+
+> **Lưu ý khi bắt lỗi trùng khóa:** trong PostgreSQL, khi một câu lệnh lỗi thì cả transaction hiện tại bị hủy, không chạy thêm câu lệnh nào được nữa. Vì vậy việc đọc lại kết quả của yêu cầu đầu phải làm trong một transaction mới.
+
+### 5.2. UC-07 · Rút tiền
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Tác nhân** | TELLER, ADMIN (khách đến quầy) |
+| **Điều kiện trước** | Người thao tác đã đăng nhập, đã xác minh giấy tờ của khách |
+| **Kết quả thành công** | Số dư giảm đúng số tiền rút; tạo 1 giao dịch `WITHDRAWAL` và 1 bút toán; trả `201` |
+
+**Luồng chính:**
+1. Giao dịch viên nhập tài khoản, số tiền, nội dung; header bắt buộc `Idempotency-Key` (`BR-08`).
+2. Hệ thống kiểm tra số tiền hợp lệ (`BR-01`) và key như bước 3 của UC-08.
+3. Hệ thống khóa bản ghi tài khoản (`BR-16`).
+4. Trên dữ liệu đã khóa: kiểm tra tài khoản tồn tại, đang `ACTIVE` (`BR-02`), số dư đủ (`BR-03`).
+5. Trừ tiền, ghi 1 giao dịch và 1 bút toán trong cùng một transaction database; trả `201`.
+
+**Ngoại lệ:** `IDEMPOTENCY_KEY_REQUIRED`, `INVALID_AMOUNT` (400); `ACCOUNT_NOT_FOUND` (404); `IDEMPOTENCY_KEY_REUSED`, `ACCOUNT_NOT_ACTIVE`, `INSUFFICIENT_BALANCE` (409).
+
+### 5.3. UC-06 · Nạp tiền
+Tác nhân: `TELLER`, `ADMIN`. Giống UC-07 nhưng cộng tiền, tạo giao dịch `DEPOSIT` và 1 bút toán, không kiểm tra số dư. Cũng bắt buộc `Idempotency-Key`. Ngoại lệ: như UC-07, trừ `INSUFFICIENT_BALANCE`.
+
+### 5.4. UC-02 · Đăng ký khách hàng
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Tác nhân** | TELLER, ADMIN |
+| **Dữ liệu nhập** | Họ tên, ngày sinh, số giấy tờ tùy thân, số điện thoại, email |
+| **Kết quả thành công** | Tạo khách hàng và tài khoản đăng nhập vai trò `CUSTOMER`; trả `201` <br>• Tên đăng nhập = `email` của khách <br>• Hệ thống sinh mật khẩu tạm ngẫu nhiên, chỉ hiển thị **một lần** trong response cho người tạo để đưa khách <br>• Mật khẩu tạm có hiệu lực **24 giờ**; `must_change_password = true` (`BR-19`) |
+| **Ngoại lệ** | Thiếu trường hoặc sai định dạng → `400 VALIDATION_ERROR` <br>Chưa đủ 18 tuổi → `400 CUSTOMER_UNDERAGE` (`BR-10`) <br>Trùng email / số giấy tờ → `409 EMAIL_ALREADY_EXISTS` / `ID_NUMBER_ALREADY_EXISTS` (`BR-09`). Hai yêu cầu trùng đến cùng lúc thì ràng buộc `UNIQUE` chặn yêu cầu sau, cũng trả 409 này |
+
+### 5.5. UC-04 · Mở tài khoản thanh toán
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Tác nhân** | TELLER, ADMIN |
+| **Dữ liệu nhập** | Mã khách hàng |
+| **Cách xử lý** | **Khóa bản ghi `CUSTOMER` (`SELECT ... FOR UPDATE`)** trước khi đếm số tài khoản chưa đóng. Nếu không khóa, hai yêu cầu đồng thời cùng đếm thấy 2 rồi cùng tạo mới, khách có 4 tài khoản (`BR-12`, `BR-16`) |
+| **Kết quả thành công** | Tài khoản mới: số tài khoản 10 chữ số do hệ thống sinh (`BR-11`), số dư `0`, trạng thái `ACTIVE`; trả `201` |
+| **Ngoại lệ** | Khách hàng không tồn tại → `404 CUSTOMER_NOT_FOUND` <br>Khách đã có đủ 3 tài khoản → `409 ACCOUNT_LIMIT_REACHED` (`BR-12`) |
+
+### 5.6. UC-11, UC-12 · Khóa, mở khóa, đóng tài khoản
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Tác nhân** | ADMIN |
+| **Dữ liệu nhập** | Trạng thái mới (`LOCKED`, `ACTIVE`, `CLOSED`) và lý do (bắt buộc) |
+| **Cách xử lý** | Khóa bản ghi tài khoản trước (`BR-16`), kiểm tra trạng thái hiện tại trên dữ liệu đã khóa, rồi chỉ cập nhật cột `status` |
+| **Kết quả thành công** | Đổi trạng thái; ghi nhật ký người đổi, thời điểm, lý do (`BR-13`); trả `200` |
+| **Ngoại lệ** | Chuyển trạng thái không hợp lệ → `409 INVALID_STATUS_TRANSITION` <br>Đóng tài khoản còn tiền → `409 ACCOUNT_BALANCE_NOT_ZERO` (`BR-14`) |
+
+**Bảng chuyển trạng thái hợp lệ:**
+Mọi cặp trạng thái không có trong bảng (kể cả giữ nguyên trạng thái, ví dụ `ACTIVE → ACTIVE`) đều trả `409 INVALID_STATUS_TRANSITION`.
+
+| Từ | Sang | Cho phép | Điều kiện |
+| :--- | :--- | :---: | :--- |
+| `ACTIVE` | `LOCKED` | ✓ | Có lý do |
+| `LOCKED` | `ACTIVE` | ✓ | Có lý do |
+| `ACTIVE` | `CLOSED` | ✓ | Số dư = 0 (`BR-14`) |
+| `LOCKED` | `CLOSED` | ✓ | Số dư = 0 (`BR-14`). Cho phép đóng tài khoản đang bị khóa |
+| `CLOSED` | bất kỳ | ✗ | `CLOSED` là trạng thái cuối, không mở lại được |
+
+> **Vì sao admin cũng phải khóa bản ghi?** Giả sử admin đọc tài khoản lúc số dư 1.000.000. Cùng lúc, khách chuyển đi 500.000 và commit. Sau đó admin lưu trạng thái `LOCKED`. Mặc định Hibernate ghi lại **mọi cột**, nên số dư bị trả về 1.000.000. Lỗi này gọi là *lost update* (mất cập nhật). Vì vậy mọi thao tác ghi lên `ACCOUNT` đều phải khóa bản ghi trước; cột `version` (`@Version`) là lớp bảo vệ thứ hai.
+
+### 5.7. UC-09 · Xem lịch sử giao dịch & UC-10 · Xem chi tiết giao dịch
+- **UC-09 · Xem lịch sử giao dịch:** Đọc từ bảng `ACCOUNT_ENTRY` của tài khoản, **mới nhất trước**, sắp xếp theo `id` giảm dần (không theo thời gian, vì hai bút toán của cùng một lần chuyển tiền có cùng `created_at`). Mỗi dòng gồm: thời điểm, loại giao dịch, số tiền (+ hoặc −), nội dung, `balanceAfter` của **chính tài khoản này**. Lọc theo tháng (`?month=2026-12`, tính theo giờ `Asia/Ho_Chi_Minh`), phân trang (`?page=0&size=20`, tối đa 100 dòng mỗi trang). `CUSTOMER` chỉ xem được tài khoản của mình (403 nếu không phải).
+- **UC-10 · Xem chi tiết giao dịch:** `CUSTOMER` chỉ xem được giao dịch có ít nhất một bút toán thuộc tài khoản của mình, dù là bên gửi hay bên nhận. Response chỉ có số dư sau giao dịch của phía người đang xem, không bao giờ lộ số dư của phía bên kia.
+
+### 5.8. UC-01 · Đăng nhập
+Người dùng gửi tên đăng nhập và mật khẩu. Đúng thông tin → trả `accessToken` (JWT, hiệu lực 30 phút), vai trò và cờ `mustChangePassword`. Sai thông tin → `401 INVALID_CREDENTIALS`, thông báo chung, **không** nói rõ sai tên đăng nhập hay sai mật khẩu. Mật khẩu tạm quá 24 giờ → `401 TEMP_PASSWORD_EXPIRED`.
+
+Khi `mustChangePassword = true`, token chỉ dùng được cho `POST /auth/change-password`; mọi API khác trả `403 PASSWORD_CHANGE_REQUIRED`. Đổi mật khẩu xong, hệ thống trả **token mới** không còn cờ này; token cũ vẫn chỉ gọi được đổi mật khẩu và tự hết hạn sau tối đa 30 phút.
+
+### 5.9. UC-13 · Đổi mật khẩu
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Tác nhân** | Tất cả (đã đăng nhập) |
+| **Dữ liệu nhập** | Mật khẩu hiện tại, mật khẩu mới |
+| **Quy tắc** | Mật khẩu mới tối thiểu 8 ký tự, có cả chữ và số, khác mật khẩu hiện tại |
+| **Kết quả thành công** | Lưu mật khẩu mới (BCrypt); `must_change_password = false`; xóa hạn mật khẩu tạm; trả `200` kèm `accessToken` mới |
+| **Ngoại lệ** | Sai mật khẩu hiện tại → `400 WRONG_CURRENT_PASSWORD` <br>Mật khẩu mới không đạt quy tắc → `400 WEAK_PASSWORD` |
+
+### 5.10. Tài khoản nhân viên
+Bản phát hành 1.0 không có chức năng tạo nhân viên qua API. Tài khoản nhân viên được tạo **lúc ứng dụng khởi động**:
+- Nếu chưa có `ADMIN` nào, ứng dụng tạo `ADMIN` từ biến môi trường `MINIBANK_ADMIN_USERNAME` và `MINIBANK_ADMIN_PASSWORD`, băm mật khẩu bằng BCrypt.
+- Tài khoản `TELLER` cho môi trường `dev` được tạo cùng cách, từ biến môi trường `MINIBANK_TELLER_USERNAME` và `MINIBANK_TELLER_PASSWORD`.
+- Tài khoản khởi tạo có `must_change_password = true` nhưng `temp_password_expires_at = NULL`, để `ADMIN` không bị khóa ngoài nếu chưa kịp đăng nhập trong 24 giờ sau lần deploy đầu.
+
+> **Vì sao không đặt trong file migration?** File migration nằm trong repo GitHub, nên mật khẩu ghi trong đó sẽ bị lộ (vi phạm mục 3.5). SQL thuần cũng không băm được BCrypt. Flyway chỉ tạo bảng; việc tạo tài khoản do code Java làm lúc khởi động.
+
+Ở môi trường `prod` chỉ có tài khoản `ADMIN` khởi tạo, không có `TELLER`. Điều này không thiếu: `ADMIN` làm được mọi việc của `TELLER` (mục 2.3). Chức năng quản lý nhân viên để ở phiên bản sau.
+
+### 5.11. UC-14 · Cấp lại mật khẩu tạm
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Tác nhân** | TELLER, ADMIN (khách đến quầy, đã xác minh giấy tờ) |
+| **Dữ liệu nhập** | Mã khách hàng |
+| **Kết quả thành công** | Sinh mật khẩu tạm mới, chỉ hiển thị **một lần** cho người thao tác; mật khẩu cũ hết hiệu lực; hạn 24 giờ; `must_change_password = true`; trả `200` |
+| **Ngoại lệ** | Khách hàng không tồn tại → `404 CUSTOMER_NOT_FOUND` |
+| **Dùng khi** | Mật khẩu tạm hết hạn (`401 TEMP_PASSWORD_EXPIRED`) hoặc khách quên mật khẩu |
+
+### 5.12. UC-05 · Xem thông tin, số dư tài khoản
+
+| Thuộc tính | Nội dung |
+| :--- | :--- |
+| **Tác nhân** | Tất cả (`CUSTOMER` chỉ xem được tài khoản của mình) |
+| **Dữ liệu nhập** | Mã tài khoản trên URL |
+| **Kết quả thành công** | Trả thông tin và số dư tài khoản, status `200` |
+| **Ngoại lệ** | `CUSTOMER`: tài khoản không tồn tại hoặc không phải của mình → đều trả `403 ACCOUNT_ACCESS_DENIED`, để không dò được tài khoản nào tồn tại (giống bước 4 của UC-08) <br>`TELLER`, `ADMIN`: tài khoản không tồn tại → `404 ACCOUNT_NOT_FOUND` |
+
+> Trước Sprint 4 chưa có vai trò, nên tài khoản không tồn tại tạm thời trả `404` cho mọi người gọi.
+
+---
+
+## 6. Quy tắc nghiệp vụ
+
+Quy tắc là điều hệ thống **luôn phải đúng**. Mỗi quy tắc cần ít nhất một test case.
+
+> *Lưu ý: các con số ở BR-01, BR-07, BR-12, BR-19 là giả định của bản 1.0, cần khách hàng xác nhận (mục 11). BR-17 nên có một test tự động kiểm tra sau mỗi test giao dịch.*
+
+| Mã | Quy tắc | Áp dụng |
+| :--- | :--- | :--- |
+| BR-01 | Số tiền giao dịch là số nguyên dương, đơn vị VND, tối đa 1.000.000.000 mỗi giao dịch | UC-06, 07, 08 |
+| BR-02 | Chỉ tài khoản ACTIVE mới được nạp, rút, chuyển, nhận tiền. Trạng thái phải được kiểm tra sau khi đã khóa bản ghi | UC-06, 07, 08 |
+| BR-03 | Không cho phép số dư âm (không thấu chi) | UC-07, 08 |
+| BR-04 | Không chuyển tiền cho chính tài khoản nguồn. So sánh theo `id`, sau khi đã tìm ra tài khoản đích từ số tài khoản | UC-08 |
+| BR-05 | Chuyển tiền là "được cả hoặc không có gì": trừ, cộng, ghi giao dịch cùng thành công hoặc cùng hoàn tác | UC-08 |
+| BR-06 | Mọi thay đổi số dư đều tạo 1 giao dịch và bút toán tương ứng. Giao dịch và bút toán không bao giờ bị sửa hay xóa | UC-06, 07, 08 |
+| BR-07 | Tổng tiền chuyển đi từ một tài khoản không quá 50.000.000 VND trong một ngày nghiệp vụ. Chỉ tính giao dịch `type = TRANSFER`; tiền rút tại quầy không tính vào hạn mức | UC-08 |
+| BR-08 | Nạp, rút, chuyển tiền bắt buộc có `Idempotency-Key`. Key duy nhất **theo người tạo**. Lưu kèm mã băm tính trên **dữ liệu đã parse** (DTO, gồm id tài khoản trên URL), không băm chuỗi body gốc, để thứ tự field hay khoảng trắng khác nhau không làm đổi mã băm. Chỉ yêu cầu **thành công** mới được lưu; yêu cầu lỗi được phép thử lại với cùng key | UC-06, 07, 08 |
+| BR-09 | Email và số giấy tờ tùy thân của khách hàng là duy nhất | UC-02 |
+| BR-10 | Khách hàng phải từ đủ 18 tuổi | UC-02 |
+| BR-11 | Số tài khoản gồm 10 chữ số, do hệ thống sinh, duy nhất, không đổi | UC-04 |
+| BR-12 | Mỗi khách hàng có tối đa 3 tài khoản chưa đóng. Phải khóa bản ghi `CUSTOMER` trước khi đếm (BR-16) | UC-04 |
+| BR-13 | Mọi thay đổi trạng thái tài khoản phải ghi nhật ký: người làm, thời điểm, lý do | UC-11, 12 |
+| BR-14 | Chỉ đóng được tài khoản có số dư bằng 0 | UC-12 |
+| BR-15 | Chuyển tiền nội bộ miễn phí trong bản 1.0 | UC-08 |
+| BR-16 | Mọi thao tác ghi lên `ACCOUNT` (đổi số dư, đổi trạng thái) phải khóa bản ghi trước; khi khóa nhiều tài khoản thì khóa theo `id` tăng dần. Thao tác ghi phụ thuộc vào kết quả đếm thì khóa bản ghi cha trước khi đếm (ví dụ khóa `CUSTOMER` khi mở tài khoản) | UC-04, 06, 07, 08, 11, 12 |
+| BR-17 | Số dư `ACCOUNT.balance` luôn bằng tổng `amount` các bút toán của tài khoản đó; `balance_after` của bút toán có `id` lớn nhất bằng `ACCOUNT.balance` | UC-06, 07, 08 |
+| BR-18 | Thời gian lưu theo UTC; ngày, tháng nghiệp vụ tính theo giờ `Asia/Ho_Chi_Minh` | UC-08, 09 |
+| BR-19 | Mật khẩu tạm có hiệu lực 24 giờ (riêng tài khoản nhân viên khởi tạo không có hạn); còn mật khẩu tạm thì phải đổi trước khi dùng chức năng khác | UC-01, 02, 13, 14 |
+
+---
+
+## 7. Mô hình dữ liệu
+
+### 7.1. Sơ đồ quan hệ
+Mô hình theo kiểu **sổ cái**: `ACCOUNT_TRANSACTION` ghi một nghiệp vụ (ai làm, loại gì, bao nhiêu); `ACCOUNT_ENTRY` ghi từng biến động số dư của từng tài khoản. Chuyển tiền tạo 2 bút toán (`−amount` cho nguồn, `+amount` cho đích); nạp, rút tạo 1 bút toán. Sao kê đọc từ `ACCOUNT_ENTRY` nên tự nhiên đúng theo từng tài khoản, không lộ số dư của người khác.
+
+Quan hệ giữa các bảng:
+- `CUSTOMER` (1) — (0..1) `APP_USER` (`customer_id`, NULL với nhân viên)
+- `CUSTOMER` (1) — (0..n) `ACCOUNT`
+- `ACCOUNT` (1) — (n) `ACCOUNT_STATUS_LOG`
+- `ACCOUNT` (1) — (n) `ACCOUNT_ENTRY`
+- `ACCOUNT` — `ACCOUNT_TRANSACTION` (`from_account_id` nguồn, `to_account_id` đích)
+- `ACCOUNT_TRANSACTION` (1) — (1..2) `ACCOUNT_ENTRY`
+- `APP_USER` (1) — (n) `ACCOUNT_TRANSACTION` (`created_by`)
+- `APP_USER` (1) — (n) `ACCOUNT_STATUS_LOG` (`changed_by`)
+
+> **Quy ước đặt tên:** tên bảng `user` và `transaction` trùng từ khóa SQL, nên dùng `app_user` và `account_transaction`. Mọi cột thời gian dùng kiểu `TIMESTAMPTZ`, lưu theo UTC (`BR-18`).
+
+### 7.2. Từ điển dữ liệu
+
+#### Bảng `CUSTOMER`
+| Cột | Kiểu | Ràng buộc | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PK, tự tăng | Mã khách hàng |
+| `full_name` | `VARCHAR(100)` | NOT NULL | Họ tên |
+| `date_of_birth` | `DATE` | NOT NULL | Ngày sinh (đủ 18 tuổi, BR-10) |
+| `id_number` | `VARCHAR(20)` | NOT NULL, UNIQUE | Số giấy tờ tùy thân (BR-09) |
+| `email` | `VARCHAR(100)` | NOT NULL, UNIQUE | Email (BR-09) |
+| `phone` | `VARCHAR(15)` | NOT NULL | Số điện thoại |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm tạo |
+
+#### Bảng `ACCOUNT`
+| Cột | Kiểu | Ràng buộc | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PK, tự tăng | Mã tài khoản |
+| `account_number` | `CHAR(10)` | NOT NULL, UNIQUE | Số tài khoản (BR-11) |
+| `customer_id` | `BIGINT` | FK → CUSTOMER, NOT NULL | Chủ tài khoản |
+| `balance` | `BIGINT` | NOT NULL, ≥ 0 | Số dư, đơn vị VND (BR-03) |
+| `status` | `VARCHAR(10)` | `ACTIVE` / `LOCKED` / `CLOSED` | Trạng thái |
+| `version` | `BIGINT` | NOT NULL | Khóa lạc quan (`@Version`), lớp bảo vệ thứ hai (BR-16) |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm mở |
+
+#### Bảng `ACCOUNT_TRANSACTION`
+| Cột | Kiểu | Ràng buộc | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PK, tự tăng | Mã giao dịch |
+| `type` | `VARCHAR(12)` | `DEPOSIT` / `WITHDRAWAL` / `TRANSFER` | Loại giao dịch |
+| `from_account_id` | `BIGINT` | FK → ACCOUNT, NULL khi nạp | Tài khoản bị trừ |
+| `to_account_id` | `BIGINT` | FK → ACCOUNT, NULL khi rút | Tài khoản được cộng |
+| `amount` | `BIGINT` | NOT NULL, > 0 | Số tiền (BR-01) |
+| `description` | `VARCHAR(255)` | | Nội dung giao dịch |
+| `created_by` | `BIGINT` | FK → APP_USER, NOT NULL | Người tạo giao dịch |
+| `idempotency_key` | `VARCHAR(64)` | NOT NULL | Chống xử lý trùng (BR-08) |
+| `request_hash` | `CHAR(64)` | NOT NULL | Mã băm SHA-256 của dữ liệu đã parse (DTO + id tài khoản trên URL), để phát hiện cùng key khác nội dung (BR-08) |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm giao dịch, không sửa được |
+
+Ràng buộc: `UNIQUE (created_by, idempotency_key)`.
+
+#### Bảng `ACCOUNT_ENTRY` (sổ cái)
+| Cột | Kiểu | Ràng buộc | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PK, tự tăng | Mã bút toán |
+| `transaction_id` | `BIGINT` | FK → ACCOUNT_TRANSACTION, NOT NULL | Thuộc giao dịch nào |
+| `account_id` | `BIGINT` | FK → ACCOUNT, NOT NULL | Tài khoản bị thay đổi số dư |
+| `amount` | `BIGINT` | NOT NULL, ≠ 0 | Dương: tiền vào; âm: tiền ra |
+| `balance_after` | `BIGINT` | NOT NULL, ≥ 0 | Số dư của tài khoản này ngay sau bút toán (BR-17) |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm ghi |
+
+#### Bảng `APP_USER`
+| Cột | Kiểu | Ràng buộc | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PK, tự tăng | Mã người dùng |
+| `username` | `VARCHAR(100)` | NOT NULL, UNIQUE | Tên đăng nhập; với khách là email |
+| `password_hash` | `VARCHAR(100)` | NOT NULL | Mật khẩu đã băm BCrypt |
+| `role` | `VARCHAR(10)` | `CUSTOMER` / `TELLER` / `ADMIN` | Vai trò |
+| `customer_id` | `BIGINT` | FK → CUSTOMER, NULL được | NULL với nhân viên |
+| `must_change_password` | `BOOLEAN` | NOT NULL | Phải đổi mật khẩu trước khi dùng (BR-19) |
+| `temp_password_expires_at` | `TIMESTAMPTZ` | NULL được | Hạn của mật khẩu tạm; NULL với tài khoản nhân viên khởi tạo |
+
+#### Bảng `ACCOUNT_STATUS_LOG`
+| Cột | Kiểu | Ràng buộc | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PK, tự tăng | Mã nhật ký |
+| `account_id` | `BIGINT` | FK → ACCOUNT, NOT NULL | Tài khoản bị đổi trạng thái |
+| `old_status`, `new_status` | `VARCHAR(10)` | NOT NULL | Trạng thái trước, sau |
+| `reason` | `VARCHAR(255)` | NOT NULL | Lý do (BR-13) |
+| `changed_by` | `BIGINT` | FK → APP_USER, NOT NULL | Người đổi |
+| `changed_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm đổi |
+
+### 7.3. Index
+
+| Bảng | Index | Phục vụ |
+| :--- | :--- | :--- |
+| `ACCOUNT_ENTRY` | `(account_id, created_at, id)` | Sao kê theo tài khoản, lọc theo tháng, sắp xếp theo `id` (UC-09) |
+| `ACCOUNT_TRANSACTION` | `(from_account_id, created_at)` | Tính tổng tiền chuyển trong ngày, lọc `type = TRANSFER` (BR-07) |
+| `ACCOUNT_TRANSACTION` | `UNIQUE (created_by, idempotency_key)` | Chống xử lý trùng (BR-08) |
+
+---
+
+## 8. Thiết kế API
+
+### 8.1. Quy ước chung
+- Dữ liệu dạng JSON, `Content-Type: application/json`; tên field kiểu `camelCase`.
+- Xác thực bằng header `Authorization: Bearer <token>` (trừ `POST /auth/login`).
+- Số tiền là số nguyên, đơn vị VND. Thời gian dạng ISO-8601 có múi giờ, ví dụ `2026-12-18T09:00:00+07:00`.
+- Nạp, rút, chuyển tiền bắt buộc header `Idempotency-Key` (chuỗi UUID do client sinh).
+- URL dùng danh từ số nhiều; hành động thể hiện bằng HTTP method.
+
+### 8.2. Danh sách endpoint
+
+| Method | URL | Vai trò | Thành công |
+| :--- | :--- | :--- | :---: |
+| `POST` | `/auth/login` | Tất cả | `200` |
+| `POST` | `/auth/change-password` | Tất cả (đã đăng nhập) | `200` |
+| `POST` | `/customers` | TELLER, ADMIN | `201` |
+| `POST` | `/customers/{id}/reset-password` | TELLER, ADMIN | `200` |
+| `GET` | `/customers?name={tên}` | TELLER, ADMIN | `200` |
+| `GET` | `/customers/{id}/accounts` | TELLER, ADMIN | `200` |
+| `POST` | `/accounts` | TELLER, ADMIN | `201` |
+| `GET` | `/accounts/{id}` | Tất cả (CUSTOMER: của mình) | `200` |
+| `PATCH` | `/accounts/{id}` | ADMIN | `200` |
+| `POST` | `/accounts/{id}/deposits` | TELLER, ADMIN | `201` |
+| `POST` | `/accounts/{id}/withdrawals` | TELLER, ADMIN | `201` |
+| `POST` | `/transfers` | CUSTOMER | `201` |
+| `GET` | `/accounts/{id}/transactions?month=&page=&size=` | Tất cả (CUSTOMER: của mình) | `200` |
+| `GET` | `/transactions/{id}` | Tất cả (CUSTOMER: của mình) | `200` |
+
+### 8.3. Ví dụ: chuyển tiền
+
+**Request:**
+```http
+POST /transfers
+Authorization: Bearer eyJhbGciOi...
+Idempotency-Key: 7f3c2a1e-0b8d-4c5e-9a21-6d4f1e2b3c90
+Content-Type: application/json
+
+{
+  "fromAccountId": 1,
+  "toAccountNumber": "1000000002",
+  "amount": 500000,
+  "description": "Tra tien an trua"
+}
+```
+
+**Response thành công (`201`).** `balanceAfter` là số dư của tài khoản nguồn, tức tài khoản của người gửi request:
+```json
+{
+  "transactionId": 1001,
+  "type": "TRANSFER",
+  "fromAccountId": 1,
+  "toAccountNumber": "1000000002",
+  "amount": 500000,
+  "balanceAfter": 1500000,
+  "createdAt": "2026-12-18T09:00:00+07:00"
+}
+```
+
+### 8.4. Định dạng lỗi và bảng mã lỗi
+Mọi lỗi trả về cùng một cấu trúc. Frontend dựa vào `errorCode` để hiển thị thông báo phù hợp.
+
+```json
+{
+  "status": 409,
+  "errorCode": "INSUFFICIENT_BALANCE",
+  "message": "So du tai khoan khong du de thuc hien giao dich",
+  "timestamp": "2026-12-18T09:00:00+07:00"
+}
+```
+
+Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, sai mật khẩu, thiếu header) → `400`; **xung đột với trạng thái hiện tại của dữ liệu** → `409`.
+
+| errorCode | Status | Khi nào xảy ra |
+| :--- | :---: | :--- |
+| `INVALID_JSON` | 400 | Body không phải JSON hợp lệ |
+| `VALIDATION_ERROR` | 400 | Thiếu trường bắt buộc, sai định dạng |
+| `INVALID_AMOUNT` | 400 | Số tiền ≤ 0 hoặc vượt mức tối đa |
+| `SAME_ACCOUNT_TRANSFER` | 400 | Tài khoản nguồn trùng tài khoản đích |
+| `CUSTOMER_UNDERAGE` | 400 | Khách hàng chưa đủ 18 tuổi |
+| `IDEMPOTENCY_KEY_REQUIRED` | 400 | Thiếu header `Idempotency-Key` |
+| `WRONG_CURRENT_PASSWORD` | 400 | Sai mật khẩu hiện tại khi đổi mật khẩu |
+| `WEAK_PASSWORD` | 400 | Mật khẩu mới không đạt quy tắc |
+| `UNAUTHENTICATED` | 401 | Chưa đăng nhập hoặc token hết hạn |
+| `INVALID_CREDENTIALS` | 401 | Sai tên đăng nhập hoặc mật khẩu |
+| `TEMP_PASSWORD_EXPIRED` | 401 | Mật khẩu tạm đã quá 24 giờ |
+| `ACCESS_DENIED` | 403 | Vai trò không có quyền dùng chức năng |
+| `PASSWORD_CHANGE_REQUIRED` | 403 | Phải đổi mật khẩu tạm trước |
+| `ACCOUNT_ACCESS_DENIED` | 403 | Không có quyền với tài khoản này; với `CUSTOMER` ở UC-05 và UC-08 (tài khoản nguồn), gồm cả tài khoản không tồn tại |
+| `CUSTOMER_NOT_FOUND` | 404 | Khách hàng không tồn tại |
+| `ACCOUNT_NOT_FOUND` | 404 | Tài khoản không tồn tại (UC-05: chỉ trả cho `TELLER`, `ADMIN`) |
+| `DESTINATION_ACCOUNT_NOT_FOUND` | 404 | Không có tài khoản đích với số tài khoản đã gửi. Tài khoản nguồn không tồn tại trả 403, không trả 404 |
+| `RESOURCE_NOT_FOUND` | 404 | Đường dẫn (URL) không tồn tại |
+| `METHOD_NOT_ALLOWED` | 405 | Đường dẫn có tồn tại nhưng không hỗ trợ HTTP method này |
+| `NOT_ACCEPTABLE` | 406 | Server không trả được định dạng mà client yêu cầu qua header `Accept` |
+| `EMAIL_ALREADY_EXISTS` | 409 | Email đã được dùng |
+| `ID_NUMBER_ALREADY_EXISTS` | 409 | Số giấy tờ đã được dùng |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | Cùng key nhưng nội dung request khác lần trước |
+| `ACCOUNT_NOT_ACTIVE` | 409 | Tài khoản đang bị khóa hoặc đã đóng |
+| `INSUFFICIENT_BALANCE` | 409 | Số dư không đủ |
+| `DAILY_LIMIT_EXCEEDED` | 409 | Vượt hạn mức chuyển trong ngày |
+| `ACCOUNT_LIMIT_REACHED` | 409 | Khách đã có đủ 3 tài khoản |
+| `INVALID_STATUS_TRANSITION` | 409 | Chuyển trạng thái tài khoản không hợp lệ |
+| `ACCOUNT_BALANCE_NOT_ZERO` | 409 | Đóng tài khoản khi còn tiền |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | Client gửi `Content-Type` mà server không hỗ trợ (không phải `application/json`) |
+| `INTERNAL_ERROR` | 500 | Lỗi không lường trước; chỉ trả thông báo chung, ghi chi tiết vào log |
+
+> **Lỗi trùng do yêu cầu đồng thời:** khi ràng buộc `UNIQUE` trong database chặn một yêu cầu (email, số giấy tờ, idempotency key), `GlobalExceptionHandler` đổi lỗi đó thành mã 409 tương ứng. Không bao giờ để thành 500.
+
+---
+
+## 9. Yêu cầu phi chức năng
+
+| Nhóm | Yêu cầu |
+| :--- | :--- |
+| Bảo mật | JWT hết hạn sau 30 phút. Mật khẩu băm BCrypt, không lưu hay ghi log mật khẩu gốc. Response lỗi không lộ stack trace. |
+| Toàn vẹn dữ liệu | Mọi giao dịch tiền chạy trong transaction database. Mọi thao tác ghi lên `ACCOUNT` khóa bản ghi trước (`BR-16`). Yêu cầu đồng thời trên cùng tài khoản không làm sai số dư: có test chạy song song nhiều luồng để chứng minh. Tiền lưu kiểu số nguyên (`long` / `BIGINT`), không dùng `double`. |
+| Thời gian | Cột thời gian kiểu `TIMESTAMPTZ`, Java dùng `Instant`. Đặt `spring.jpa.properties.hibernate.jdbc.time_zone=UTC`. Ngày, tháng nghiệp vụ tính theo `Asia/Ho_Chi_Minh` (`BR-18`). |
+| Hiệu năng | 95% request đọc dữ liệu trả về dưới 300 ms với 100.000 giao dịch trong database. Danh sách luôn phân trang. |
+| Nhật ký | Ghi log mỗi request: thời điểm, người gọi, API, status, thời gian xử lý. Không ghi mật khẩu, token. |
+| Kiểm thử | Mỗi quy tắc BR có ít nhất một unit test. Tầng Service đạt tối thiểu 70% độ bao phủ code. |
+| Vận hành | Chạy bằng Docker. Có profile `dev` và `prod`. Thông tin nhạy cảm đọc từ biến môi trường. |
+| Hạn chế đã biết | • JWT không thu hồi được: sau khi cấp lại mật khẩu (`UC-14`), token cũ vẫn dùng được thêm tối đa 30 phút. Chấp nhận ở bản phát hành 1.0.<br>• ADMIN quên mật khẩu thì bản phát hành 1.0 không có cách cấp lại qua ứng dụng; phải xử lý trực tiếp trên hệ thống (đặt lại biến môi trường và khởi động lại không đủ, vì ADMIN đã tồn tại). Xem Q8. |
+| Khả năng bảo trì | Tuân thủ kiến trúc phân lớp ở mục 3. Mỗi thay đổi đi qua Pull Request và review. |
+
+---
+
+## 10. Quy trình phát triển và kế hoạch phát hành
+
+### 10.1. Quy trình làm việc
+Mỗi đầu việc là một ticket, làm trên một nhánh riêng và chỉ vào `main` qua Pull Request đã được review. Nhánh `main` luôn ở trạng thái chạy được.
+
+Luồng: `1. Nhận ticket` → `2. Tạo nhánh` → `3. Code + test` → `4. Push + PR` → `5. CI: build, test` → `6. Review` (nếu cần sửa quay lại bước 3) → `7. Merge main` → `8. CD: deploy`.
+
+**Định nghĩa "Hoàn thành" (Definition of Done):**
+- Code đúng đặc tả use case và quy tắc BR liên quan
+- Có unit test cho luồng chính và các ngoại lệ; toàn bộ test chạy qua
+- Đã gọi thử bằng Postman; kết quả có ảnh chụp hoặc log đi kèm
+- Pull Request được review, CI chạy xanh, merge vào `main`
+- Tài liệu (`api-design.md`, SRS) cập nhật nếu có thay đổi
+
+### 10.2. Kế hoạch sprint
+
+| Sprint | Mục tiêu | Use case | Kiến thức chính |
+| :---: | :--- | :--- | :--- |
+| 0 | Khung dự án, API đầu tiên với dữ liệu tạm trong bộ nhớ | UC-05 | IoC/DI, REST Controller |
+| 1 | Kết nối PostgreSQL, quản lý khách hàng và tài khoản; tạo bảng `app_user` và mật khẩu tạm băm BCrypt cho UC-02 (đăng nhập bằng JWT vẫn ở Sprint 4) | UC-02, 03, 04, 05 | JPA, Entity, Validation, Flyway, BCrypt |
+| 2 | Nạp, rút, sổ cái, lịch sử giao dịch, xử lý lỗi chuẩn | UC-06, 07, 09, 10 | `@Transactional`, khóa bản ghi, phân trang, `@ControllerAdvice` |
+| 3 | Chuyển tiền an toàn | UC-08 | Idempotency, deadlock, test đồng thời |
+| 4 | Đăng nhập, phân quyền, mật khẩu, khóa tài khoản | UC-01, 11, 12, 13, 14 | Spring Security, JWT, lost update |
+| 5 | Đóng gói và triển khai | Toàn bộ | Docker, GitHub Actions, deploy |
+
+---
+
+## 11. Câu hỏi còn mở
+
+Những điểm chưa chốt được ghi lại để không ai tự đoán khi code. Khi chốt xong, câu hỏi chuyển thành quy tắc BR.
+
+| # | Câu hỏi | Ảnh hưởng | Trạng thái |
+| :--- | :--- | :--- | :--- |
+| Q1 | Hạn mức 50.000.000 VND/ngày áp dụng chung, hay theo hạng khách hàng? | BR-07, UC-08 | Chờ chốt |
+| Q2 | Có bắt buộc số dư tối thiểu phải giữ lại trong tài khoản không? | BR-03, UC-07, 08 | Chờ chốt |
+| Q3 | Sau này chuyển tiền nội bộ có thu phí không? Ai chịu phí? | BR-15, UC-08 | Chờ chốt |
+| Q4 | Khách hàng có được tự đăng ký online, hay chỉ tại quầy? | UC-02 | Chờ chốt |
+| Q5 | Tài khoản bị khóa có cho khách xem số dư, lịch sử không? | UC-05, 09, 11 | Chờ chốt |
+| Q6 | Lịch sử giao dịch cần lưu trữ bao lâu? | Dung lượng database | Chờ chốt |
+| Q7 | Mật khẩu tạm hết hạn hoặc khách quên mật khẩu: ai cấp lại, qua chức năng nào? | UC-01, UC-13 | Đã chốt ở 1.2: UC-14 |
+| Q8 | ADMIN quên mật khẩu thì cấp lại bằng cách nào? | Vận hành | Chờ chốt |
+
+---
+
+## 12. Lịch sử thay đổi sau review
+
+### 12.1. Phiên bản 1.1 (review vòng 1)
+
+| # | Vấn đề ở bản 1.0 | Đã chốt ở bản 1.1 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Quyền nạp, rút, đăng ký, mở tài khoản lệch giữa các mục | TELLER và ADMIN đều làm được; bảng 2.3 là nguồn duy nhất | 2.3, 4, 5, 8.2 |
+| 2 | Response có `status` nhưng bảng không có; thiếu số dư sau giao dịch | Bỏ `status`; thêm sổ cái `ACCOUNT_ENTRY` có `balance_after` | 5.7, 7, 8.3 |
+| 3 | Idempotency chưa đủ | Header bắt buộc; key theo người tạo; lưu `request_hash`; chỉ lưu kết quả thành công; xử lý yêu cầu trùng đồng thời; áp dụng cả nạp, rút | 5.1–5.3, BR-08 |
+| 4 | Kiểm tra trạng thái trước khi khóa (*check-then-act*); admin ghi đè số dư (*lost update*) | Khóa trước, kiểm tra sau; mọi thao tác ghi lên `ACCOUNT` đều khóa; thêm `@Version` | 5.1, 5.6, BR-16 |
+| 5 | Chưa chốt múi giờ | Lưu UTC bằng `TIMESTAMPTZ`; ngày nghiệp vụ theo `Asia/Ho_Chi_Minh`; thêm index | 7, 9, BR-18 |
+| 6 | `USER`, `TRANSACTION` trùng từ khóa; thiếu cột `id` | Đổi thành `app_user`, `account_transaction`; bổ sung từ điển dữ liệu | 7 |
+| 7 | Chưa rõ tài khoản đăng nhập của khách và nhân viên | Username = email; mật khẩu tạm 24 giờ; UC-13 Đổi mật khẩu; nhân viên tạo bằng migration | 5.4, 5.8–5.10, BR-19 |
+| 8 | Endpoint không gắn use case; "giao dịch của mình" chưa rõ | Gộp vào UC-03; "của mình" = có bút toán thuộc tài khoản của khách | 4, 5.7 |
+
+### 12.2. Phiên bản 1.2 (review vòng 2)
+
+| # | Vấn đề ở bản 1.1 | Đã chốt ở bản 1.2 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Chuyển tiền dùng id nội bộ của tài khoản đích | Dùng `toAccountNumber` (10 chữ số) | 5.1, 8.3 |
+| 2 | Hai yêu cầu mở tài khoản đồng thời vượt BR-12 | Khóa bản ghi `CUSTOMER` trước khi đếm | 5.5, BR-12, BR-16 |
+| 3 | Token cũ còn cờ phải đổi mật khẩu | Đổi mật khẩu trả token mới | 5.8, 5.9 |
+| 4 | Mật khẩu nhân viên khởi tạo; ADMIN có thể bị khóa ngoài | Tạo lúc khởi động từ biến môi trường; không đặt hạn 24 giờ | 5.10, BR-19 |
+| 5 | Không có cách cấp lại mật khẩu tạm | UC-14 Cấp lại mật khẩu tạm | 4, 5.11, 8.2 |
+| 6 | Chuyển trạng thái chỉ có trong hình | Thêm bảng chuyển trạng thái; cho phép `LOCKED → CLOSED` | 5.6 |
+| 7 | Hạn mức có thể tính cả tiền rút | Chỉ tính `type = TRANSFER` | BR-07, 7.3 |
+| 8 | `request_hash` không có id tài khoản trên URL | Băm method + đường dẫn + body | BR-08, 7.2 |
+| 9 | `SOURCE_ACCOUNT_NOT_FOUND` không bao giờ xảy ra | Nguồn không tồn tại trả 403; bỏ mã `SOURCE_` | 5.1, 8.4 |
+| 10 | Bút toán cùng thời điểm, sắp xếp không ổn định | Sắp xếp theo `id`; index `(account_id, created_at, id)` | 5.7, 7.3, BR-17 |
+| 11 | Lỗi UNIQUE đồng thời có thể thành 500 | Đổi thành 409 tương ứng | 5.4, 8.4 |
+| 12 | Các chỗ nhỏ chưa khớp | Tên entity ở 3.3; câu quy tắc 400/409; vai trò ADMIN ở 2.2; phân biệt phiên bản phần mềm và phiên bản tài liệu | 1.3, 2.2, 3.3, 4, 8.4 |
+
+### 12.3. Phiên bản 1.3 (review vòng 3)
+
+| # | Vấn đề ở bản 1.2 | Đã chốt ở bản 1.3 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Bước 2 so id nguồn với số tài khoản đích, không bao giờ bằng nhau: chuyển cho chính mình lọt qua, ghi −X và +X lên cùng một tài khoản | Kiểm tra BR-04 sau khi tìm ra id tài khoản đích, trước khi khóa | 5.1, BR-04 |
+| 2 | `request_hash` băm body gốc: đổi thứ tự field làm báo lỗi nhầm | Băm trên DTO đã parse (gồm id trên URL) | BR-08, 7.2 |
+| 3 | Prod không có TELLER; ADMIN quên mật khẩu | Ghi rõ ADMIN thay được TELLER; thêm hạn chế đã biết và Q8 | 5.10, 9, 11 |
+| 4 | Token cũ còn dùng được sau khi cấp lại mật khẩu | Ghi vào hạn chế đã biết | 9 |
+| 5 | ERD: 1 : 0..3; username = email; thiếu liên kết `created_by`, `changed_by` | Đổi thành 1 : 0..n; "khách: email"; thêm 2 liên kết sang `APP_USER` | 7.1 |
+
+### 12.4. Phiên bản 1.4 (review trước Sprint 1)
+
+| # | Vấn đề ở bản 1.3 | Đã chốt ở bản 1.4 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | UC-02 (Sprint 1) và `created_by` (Sprint 2) cần `app_user`, nhưng phần đăng nhập đặt ở Sprint 4 | Tạo `app_user` và băm BCrypt từ Sprint 1; JWT, phân quyền vẫn ở Sprint 4 | 10.2 |
+| 2 | Mục 3.4 ghi Flyway tạo dữ liệu khởi tạo, trái với mục 5.10 | Flyway chỉ tạo bảng và index | 3.4 |
+| 3 | `api-design.md` còn theo thiết kế ban đầu, lệch với SRS | Đồng bộ `api-design.md` lên bản 0.2 | 8 |
+| 4 | UC-05 chưa nói trả 403 hay 404 khi tài khoản không tồn tại | `CUSTOMER`: 403; `TELLER`, `ADMIN`: 404 | 5.12, 8.4 |
