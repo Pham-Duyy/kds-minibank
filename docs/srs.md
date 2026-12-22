@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 1.9 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 2.0 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 22/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -30,6 +30,7 @@
 | 1.7 | 22/12/2026 | Phạm Khương Duy | Thêm đặc tả UC-03 (tìm kiếm, phân trang) và index `account(customer_id)`. Chi tiết ở mục 12.7 |
 | 1.8 | 22/12/2026 | Phạm Khương Duy | Tra lại idempotency key sau khi khóa; làm rõ định dạng key, số tiền, tài khoản nhân viên khởi tạo. Chi tiết ở mục 12.8 |
 | 1.9 | 22/12/2026 | Phạm Khương Duy | Chốt Q2 (không có số dư tối thiểu); mã băm tính cả loại giao dịch; lỗi thiếu tiền không ghi số dư. Chi tiết ở mục 12.9 |
+| 2.0 | 22/12/2026 | Phạm Khương Duy | Làm rõ UC-09, UC-10: response, định dạng `month`, số dư nhân viên thấy; thêm mã `TRANSACTION_NOT_FOUND`. Chi tiết ở mục 12.10 |
 
 ---
 
@@ -75,7 +76,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.9" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.0" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -341,8 +342,10 @@ Mọi cặp trạng thái không có trong bảng (kể cả giữ nguyên trạ
 > **Vì sao admin cũng phải khóa bản ghi?** Giả sử admin đọc tài khoản lúc số dư 1.000.000. Cùng lúc, khách chuyển đi 500.000 và commit. Sau đó admin lưu trạng thái `LOCKED`. Mặc định Hibernate ghi lại **mọi cột**, nên số dư bị trả về 1.000.000. Lỗi này gọi là *lost update* (mất cập nhật). Vì vậy mọi thao tác ghi lên `ACCOUNT` đều phải khóa bản ghi trước; cột `version` (`@Version`) là lớp bảo vệ thứ hai.
 
 ### 5.7. UC-09 · Xem lịch sử giao dịch & UC-10 · Xem chi tiết giao dịch
-- **UC-09 · Xem lịch sử giao dịch:** Đọc từ bảng `ACCOUNT_ENTRY` của tài khoản, **mới nhất trước**, sắp xếp theo `id` giảm dần (không theo thời gian, vì hai bút toán của cùng một lần chuyển tiền có cùng `created_at`). Mỗi dòng gồm: thời điểm, loại giao dịch, số tiền (+ hoặc −), nội dung, `balanceAfter` của **chính tài khoản này**. Lọc theo tháng (`?month=2026-12`, tính theo giờ `Asia/Ho_Chi_Minh`), phân trang (`?page=0&size=20`, tối đa 100 dòng mỗi trang). `CUSTOMER` chỉ xem được tài khoản của mình (403 nếu không phải).
-- **UC-10 · Xem chi tiết giao dịch:** `CUSTOMER` chỉ xem được giao dịch có ít nhất một bút toán thuộc tài khoản của mình, dù là bên gửi hay bên nhận. Response chỉ có số dư sau giao dịch của phía người đang xem, không bao giờ lộ số dư của phía bên kia.
+- **UC-09 · Xem lịch sử giao dịch:** Đọc từ bảng `ACCOUNT_ENTRY` của tài khoản, **mới nhất trước**, sắp xếp theo `id` giảm dần (không theo thời gian, vì hai bút toán của cùng một lần chuyển tiền có cùng `created_at`). Mỗi dòng gồm: `transactionId` (để xem tiếp chi tiết ở UC-10), thời điểm, loại giao dịch, số tiền (+ hoặc −), nội dung, `balanceAfter` của **chính tài khoản này**. Lọc theo tháng (`?month=2026-12`, tính theo giờ `Asia/Ho_Chi_Minh`), phân trang (`?page=0&size=20`, tối đa 100 dòng mỗi trang). Không gửi `month` thì trả toàn bộ lịch sử. `month` phải đúng dạng `YYYY-MM`, sai hoặc rỗng → `400 VALIDATION_ERROR`; tháng không có giao dịch → danh sách rỗng. Nhân viên vẫn xem được lịch sử của tài khoản đang khóa hoặc đã đóng (với `CUSTOMER`: chờ chốt Q5). Tài khoản không tồn tại → `404 ACCOUNT_NOT_FOUND` với nhân viên. `CUSTOMER` chỉ xem được tài khoản của mình; tài khoản của người khác hoặc không tồn tại đều trả `403 ACCOUNT_ACCESS_DENIED` (giống UC-05).
+- **UC-10 · Xem chi tiết giao dịch:** `CUSTOMER` chỉ xem được giao dịch có ít nhất một bút toán thuộc tài khoản của mình, dù là bên gửi hay bên nhận. Response gồm hai phía `from` (`null` khi nạp) và `to` (`null` khi rút), mỗi phía có số tài khoản và số dư sau giao dịch. `TELLER`, `ADMIN` thấy số dư của cả hai phía. `CUSTOMER` chỉ thấy số dư của tài khoản thuộc về mình (cả hai phía nếu cả hai đều là của mình), không bao giờ lộ số dư của người khác. Giao dịch không tồn tại: nhân viên nhận `404 TRANSACTION_NOT_FOUND`; `CUSTOMER` nhận `403 ACCOUNT_ACCESS_DENIED`, giống giao dịch không phải của mình.
+
+> Trước Sprint 4 chưa có vai trò, nên UC-09 và UC-10 tạm coi mọi người gọi là nhân viên.
 
 ### 5.8. UC-01 · Đăng nhập
 Người dùng gửi tên đăng nhập và mật khẩu. Đúng thông tin → trả `accessToken` (JWT, hiệu lực 30 phút), vai trò và cờ `mustChangePassword`. Sai thông tin → `401 INVALID_CREDENTIALS`, thông báo chung, **không** nói rõ sai tên đăng nhập hay sai mật khẩu. Mật khẩu tạm quá 24 giờ → `401 TEMP_PASSWORD_EXPIRED`.
@@ -623,9 +626,10 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 | `TEMP_PASSWORD_EXPIRED` | 401 | Mật khẩu tạm đã quá 24 giờ |
 | `ACCESS_DENIED` | 403 | Vai trò không có quyền dùng chức năng |
 | `PASSWORD_CHANGE_REQUIRED` | 403 | Phải đổi mật khẩu tạm trước |
-| `ACCOUNT_ACCESS_DENIED` | 403 | Không có quyền với tài khoản này; với `CUSTOMER` ở UC-05 và UC-08 (tài khoản nguồn), gồm cả tài khoản không tồn tại |
+| `ACCOUNT_ACCESS_DENIED` | 403 | Không có quyền với tài khoản này; với `CUSTOMER` ở UC-05, UC-09 và UC-08 (tài khoản nguồn), gồm cả tài khoản không tồn tại; ở UC-10, gồm cả giao dịch không tồn tại |
 | `CUSTOMER_NOT_FOUND` | 404 | Khách hàng không tồn tại |
-| `ACCOUNT_NOT_FOUND` | 404 | Tài khoản không tồn tại (UC-05: chỉ trả cho `TELLER`, `ADMIN`) |
+| `ACCOUNT_NOT_FOUND` | 404 | Tài khoản không tồn tại (UC-05, UC-09: chỉ trả cho `TELLER`, `ADMIN`) |
+| `TRANSACTION_NOT_FOUND` | 404 | Giao dịch không tồn tại (UC-10, chỉ trả cho `TELLER`, `ADMIN`) |
 | `DESTINATION_ACCOUNT_NOT_FOUND` | 404 | Không có tài khoản đích với số tài khoản đã gửi. Tài khoản nguồn không tồn tại trả 403, không trả 404 |
 | `RESOURCE_NOT_FOUND` | 404 | Đường dẫn (URL) không tồn tại |
 | `METHOD_NOT_ALLOWED` | 405 | Đường dẫn có tồn tại nhưng không hỗ trợ HTTP method này |
@@ -794,3 +798,13 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 1 | Q2 còn mở: có số dư tối thiểu không | Không, được rút tới 0 đồng | BR-03, 11 |
 | 2 | Mã băm không nhắc tới loại giao dịch: nạp rồi rút cùng số tiền, cùng key có thể bị coi là một yêu cầu | Tính cả loại giao dịch; trường hợp này trả `409 IDEMPOTENCY_KEY_REUSED` | BR-08, 7.2 |
 | 3 | Chưa nói thông báo lỗi thiếu tiền có ghi số dư không | Không ghi | 5.2 |
+
+### 12.10. Phiên bản 2.0 (khi làm UC-09, UC-10)
+
+| # | Vấn đề ở bản 1.9 | Đã chốt ở bản 2.0 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Dòng lịch sử không có mã giao dịch | Thêm `transactionId` | 5.7 |
+| 2 | Chưa rõ khi không gửi `month` hoặc gửi sai | Không gửi: toàn bộ lịch sử; sai hoặc rỗng: `400 VALIDATION_ERROR` | 5.7 |
+| 3 | UC-10 chưa có mẫu response, chưa nói nhân viên thấy số dư nào | Hai phía `from`, `to`; nhân viên thấy cả hai, khách chỉ thấy tài khoản của mình | 5.7 |
+| 4 | Chưa có mã lỗi khi giao dịch không tồn tại | Nhân viên: `404 TRANSACTION_NOT_FOUND`; khách: `403 ACCOUNT_ACCESS_DENIED` | 5.7, 8.4 |
+| 5 | UC-09 chưa nói lỗi khi tài khoản không tồn tại | Giống UC-05 | 5.7, 8.4 |

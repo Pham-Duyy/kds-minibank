@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v1.9](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v2.0](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -246,6 +246,57 @@ Lỗi nghiệp vụ: `VALIDATION_ERROR`
 Response thành công (200): cùng khung phân trang với mục 3.8, mỗi phần tử trong `items` có cấu trúc như mục 3.5.
 
 Lỗi nghiệp vụ: `VALIDATION_ERROR`, `CUSTOMER_NOT_FOUND`
+
+### 3.10. Lịch sử giao dịch
+
+`GET /accounts/{id}/transactions?month=2026-12&page=0&size=20`
+
+`month` (`YYYY-MM`, theo giờ Việt Nam) không bắt buộc; `page` từ 0, `size` từ 1 đến 100. Mới nhất trước.
+
+Response thành công (200), `amount` dương là tiền vào, âm là tiền ra:
+
+```json
+{
+  "items": [
+    {
+      "transactionId": 1002,
+      "type": "WITHDRAWAL",
+      "amount": -300000,
+      "description": "Rut tien mat",
+      "balanceAfter": 1200000,
+      "createdAt": "2026-12-18T09:05:00+07:00"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalItems": 1,
+  "totalPages": 1
+}
+```
+
+Lỗi: `VALIDATION_ERROR`, `ACCOUNT_NOT_FOUND`; từ Sprint 4 thêm `ACCOUNT_ACCESS_DENIED`
+
+### 3.11. Chi tiết giao dịch
+
+`GET /transactions/{id}`
+
+Response thành công (200), `amount` luôn dương; `from` là `null` khi nạp, `to` là `null` khi rút:
+
+```json
+{
+  "transactionId": 1001,
+  "type": "TRANSFER",
+  "amount": 500000,
+  "description": "Tra tien an trua",
+  "from": { "accountNumber": "1000000001", "balanceAfter": 1500000 },
+  "to": { "accountNumber": "1000000002", "balanceAfter": 700000 },
+  "createdAt": "2026-12-18T09:00:00+07:00"
+}
+```
+
+Từ Sprint 4, `CUSTOMER` không nhận được `balanceAfter` của tài khoản không phải của mình.
+
+Lỗi: `VALIDATION_ERROR`, `TRANSACTION_NOT_FOUND`; từ Sprint 4 thêm `ACCOUNT_ACCESS_DENIED`
 
 ## 4. Định dạng lỗi
 
