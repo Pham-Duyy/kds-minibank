@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 1.8 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 1.9 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 22/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -29,6 +29,7 @@
 | 1.6 | 22/12/2026 | Phạm Khương Duy | Chốt cách sinh số tài khoản của UC-04; Flyway được tạo sequence. Chi tiết ở mục 12.6 |
 | 1.7 | 22/12/2026 | Phạm Khương Duy | Thêm đặc tả UC-03 (tìm kiếm, phân trang) và index `account(customer_id)`. Chi tiết ở mục 12.7 |
 | 1.8 | 22/12/2026 | Phạm Khương Duy | Tra lại idempotency key sau khi khóa; làm rõ định dạng key, số tiền, tài khoản nhân viên khởi tạo. Chi tiết ở mục 12.8 |
+| 1.9 | 22/12/2026 | Phạm Khương Duy | Chốt Q2 (không có số dư tối thiểu); mã băm tính cả loại giao dịch; lỗi thiếu tiền không ghi số dư. Chi tiết ở mục 12.9 |
 
 ---
 
@@ -74,7 +75,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.8" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.9" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -291,6 +292,8 @@ Mỗi use case gồm: tác nhân, điều kiện trước, luồng chính, ngo�
 
 **Ngoại lệ:** `IDEMPOTENCY_KEY_REQUIRED`, `INVALID_AMOUNT` (400); `ACCOUNT_NOT_FOUND` (404); `IDEMPOTENCY_KEY_REUSED`, `ACCOUNT_NOT_ACTIVE`, `INSUFFICIENT_BALANCE` (409).
 
+Thông báo lỗi `INSUFFICIENT_BALANCE` không ghi số dư hiện tại; ai được xem số dư thì dùng UC-05.
+
 ### 5.3. UC-06 · Nạp tiền
 Tác nhân: `TELLER`, `ADMIN`. Giống UC-07 nhưng cộng tiền, tạo giao dịch `DEPOSIT` và 1 bút toán, không kiểm tra số dư. Cũng bắt buộc `Idempotency-Key`. Ngoại lệ: như UC-07, trừ `INSUFFICIENT_BALANCE`.
 
@@ -412,12 +415,12 @@ Quy tắc là điều hệ thống **luôn phải đúng**. Mỗi quy tắc cầ
 | :--- | :--- | :--- |
 | BR-01 | Số tiền giao dịch là số nguyên dương, đơn vị VND, tối đa 1.000.000.000 mỗi giao dịch | UC-06, 07, 08 |
 | BR-02 | Chỉ tài khoản ACTIVE mới được nạp, rút, chuyển, nhận tiền. Trạng thái phải được kiểm tra sau khi đã khóa bản ghi | UC-06, 07, 08 |
-| BR-03 | Không cho phép số dư âm (không thấu chi) | UC-07, 08 |
+| BR-03 | Không cho phép số dư âm (không thấu chi). Không có số dư tối thiểu: được rút, chuyển tới khi còn 0 đồng | UC-07, 08 |
 | BR-04 | Không chuyển tiền cho chính tài khoản nguồn. So sánh theo `id`, sau khi đã tìm ra tài khoản đích từ số tài khoản | UC-08 |
 | BR-05 | Chuyển tiền là "được cả hoặc không có gì": trừ, cộng, ghi giao dịch cùng thành công hoặc cùng hoàn tác | UC-08 |
 | BR-06 | Mọi thay đổi số dư đều tạo 1 giao dịch và bút toán tương ứng. Giao dịch và bút toán không bao giờ bị sửa hay xóa | UC-06, 07, 08 |
 | BR-07 | Tổng tiền chuyển đi từ một tài khoản không quá 50.000.000 VND trong một ngày nghiệp vụ. Chỉ tính giao dịch `type = TRANSFER`; tiền rút tại quầy không tính vào hạn mức | UC-08 |
-| BR-08 | Nạp, rút, chuyển tiền bắt buộc có `Idempotency-Key`. Key duy nhất **theo người tạo**. Lưu kèm mã băm tính trên **dữ liệu đã parse** (DTO, gồm id tài khoản trên URL), không băm chuỗi body gốc, để thứ tự field hay khoảng trắng khác nhau không làm đổi mã băm. Chỉ yêu cầu **thành công** mới được lưu; yêu cầu lỗi được phép thử lại với cùng key. Phải tra key **lại lần nữa sau khi khóa** tài khoản, trước khi kiểm tra trạng thái và số dư | UC-06, 07, 08 |
+| BR-08 | Nạp, rút, chuyển tiền bắt buộc có `Idempotency-Key`. Key duy nhất **theo người tạo**. Lưu kèm mã băm tính trên **dữ liệu đã parse** (loại giao dịch, DTO, id tài khoản trên URL), không băm chuỗi body gốc, để thứ tự field hay khoảng trắng khác nhau không làm đổi mã băm. Chỉ yêu cầu **thành công** mới được lưu; yêu cầu lỗi được phép thử lại với cùng key. Phải tra key **lại lần nữa sau khi khóa** tài khoản, trước khi kiểm tra trạng thái và số dư | UC-06, 07, 08 |
 | BR-09 | Email và số giấy tờ tùy thân của khách hàng là duy nhất | UC-02 |
 | BR-10 | Khách hàng phải từ đủ 18 tuổi | UC-02 |
 | BR-11 | Số tài khoản gồm 10 chữ số, do hệ thống sinh, duy nhất, không đổi | UC-04 |
@@ -484,7 +487,7 @@ Quan hệ giữa các bảng:
 | `description` | `VARCHAR(255)` | | Nội dung giao dịch |
 | `created_by` | `BIGINT` | FK → APP_USER, NOT NULL | Người tạo giao dịch |
 | `idempotency_key` | `VARCHAR(64)` | NOT NULL | Chống xử lý trùng (BR-08) |
-| `request_hash` | `CHAR(64)` | NOT NULL | Mã băm SHA-256 của dữ liệu đã parse (DTO + id tài khoản trên URL), để phát hiện cùng key khác nội dung (BR-08) |
+| `request_hash` | `CHAR(64)` | NOT NULL | Mã băm SHA-256 của dữ liệu đã parse (loại giao dịch + DTO + id tài khoản trên URL), để phát hiện cùng key khác nội dung (BR-08) |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm giao dịch, không sửa được |
 
 Ràng buộc: `UNIQUE (created_by, idempotency_key)`; `from_account_id`, `to_account_id` phải khớp với `type`.
@@ -693,7 +696,7 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | # | Câu hỏi | Ảnh hưởng | Trạng thái |
 | :--- | :--- | :--- | :--- |
 | Q1 | Hạn mức 50.000.000 VND/ngày áp dụng chung, hay theo hạng khách hàng? | BR-07, UC-08 | Chờ chốt |
-| Q2 | Có bắt buộc số dư tối thiểu phải giữ lại trong tài khoản không? | BR-03, UC-07, 08 | Chờ chốt |
+| Q2 | Có bắt buộc số dư tối thiểu phải giữ lại trong tài khoản không? | BR-03, UC-07, 08 | **Đã chốt (22/12/2026):** không. Được rút tới 0 đồng, khớp với `BR-14`. Đã đưa vào `BR-03` |
 | Q3 | Sau này chuyển tiền nội bộ có thu phí không? Ai chịu phí? | BR-15, UC-08 | Chờ chốt |
 | Q4 | Khách hàng có được tự đăng ký online, hay chỉ tại quầy? | UC-02 | Chờ chốt |
 | Q5 | Tài khoản bị khóa có cho khách xem số dư, lịch sử không? | UC-05, 09, 11 | Chờ chốt |
@@ -783,3 +786,11 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 2 | Chưa rõ `Idempotency-Key` có bắt buộc đúng dạng UUID không | Không rỗng, tối đa 64 ký tự | 8.1 |
 | 3 | Chưa nói xử lý số tiền có phần lẻ | Từ chối, không làm tròn | 8.1 |
 | 4 | Chưa nói khi thiếu biến môi trường của nhân viên | Vẫn khởi động, ghi cảnh báo | 5.10 |
+
+### 12.9. Phiên bản 1.9 (khi làm UC-07)
+
+| # | Vấn đề ở bản 1.8 | Đã chốt ở bản 1.9 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Q2 còn mở: có số dư tối thiểu không | Không, được rút tới 0 đồng | BR-03, 11 |
+| 2 | Mã băm không nhắc tới loại giao dịch: nạp rồi rút cùng số tiền, cùng key có thể bị coi là một yêu cầu | Tính cả loại giao dịch; trường hợp này trả `409 IDEMPOTENCY_KEY_REUSED` | BR-08, 7.2 |
+| 3 | Chưa nói thông báo lỗi thiếu tiền có ghi số dư không | Không ghi | 5.2 |

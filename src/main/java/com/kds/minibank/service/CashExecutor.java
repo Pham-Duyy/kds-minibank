@@ -11,11 +11,12 @@ import com.kds.minibank.exception.ErrorCode;
 import com.kds.minibank.repository.AccountEntryRepository;
 import com.kds.minibank.repository.AccountRepository;
 import java.util.Optional;
+import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Cac buoc cua nap tien can transaction. Tach khoi CashService de @Transactional co hieu luc. */
+/** Cac buoc cua nap, rut tien can transaction. Tach khoi CashService de @Transactional co hieu luc. */
 @Service
 public class CashExecutor {
 
@@ -45,6 +46,20 @@ public class CashExecutor {
 
     @Transactional
     public CashResponse deposit(long accountId, long amount, String description, IdempotentRequest request) {
+        return executeLocked(accountId, request,
+                account -> ledgerWriter.deposit(account, amount, description, request));
+    }
+
+    @Transactional
+    public CashResponse withdraw(long accountId, long amount, String description, IdempotentRequest request) {
+        return executeLocked(accountId, request, account -> {
+            requireSufficientBalance(account, amount);
+            return ledgerWriter.withdraw(account, amount, description, request);
+        });
+    }
+
+    private CashResponse executeLocked(long accountId, IdempotentRequest request,
+            Function<Account, LedgerWriter.Posting> action) {
         // BR-16: khoa truoc, moi kiem tra sau
         Account account = accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new AccountNotFoundException(accountId));
@@ -60,8 +75,15 @@ public class CashExecutor {
             throw new BusinessException(ErrorCode.ACCOUNT_NOT_ACTIVE, "Tai khoan dang bi khoa hoac da dong");
         }
 
-        LedgerWriter.Posting posting = ledgerWriter.deposit(account, amount, description, request);
+        LedgerWriter.Posting posting = action.apply(account);
         return CashResponse.of(posting.transaction(), posting.entry());
+    }
+
+    /** BR-03. Khong ghi so du vao thong bao loi. */
+    private static void requireSufficientBalance(Account account, long amount) {
+        if (account.getBalance() < amount) {
+            throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE, "So du khong du");
+        }
     }
 
     private CashResponse toResponse(AccountTransaction transaction) {

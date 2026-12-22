@@ -31,4 +31,13 @@ public class CashController {
             @Valid @RequestBody CashRequest request) {
         return cashService.deposit(id, idempotencyKey, request);
     }
+
+    @PostMapping("/accounts/{id}/withdrawals")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CashResponse withdraw(
+            @PathVariable long id,
+            @RequestHeader(name = "Idempotency-Key", required = false) @Size(max = 64) String idempotencyKey,
+            @Valid @RequestBody CashRequest request) {
+        return cashService.withdraw(id, idempotencyKey, request);
+    }
 }

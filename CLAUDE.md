@@ -1,7 +1,7 @@
 # CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
 
 > **Nguồn sự thật duy nhất (Single Source of Truth):**
-> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v1.8).
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v1.9).
 > - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
 > - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
 
@@ -33,7 +33,7 @@
    - Mở tài khoản (`UC-04`): khóa bản ghi `customer` trước khi đếm số tài khoản chưa đóng.
    - Bổ sung `@Version` trên `Account` làm lớp bảo vệ thứ hai chống *lost update*.
 4. **Sổ cái & Sao kê:** Mọi giao dịch ghi vào `account_transaction` + `account_entry` (`balance_after`). Sao kê (`UC-09`) đọc từ `account_entry` và sắp xếp theo **`id DESC`**.
-5. **Idempotency (`BR-08`):** Bắt buộc header `Idempotency-Key` cho nạp, rút, chuyển. `request_hash` băm SHA-256 trên **DTO đã parse + id tài khoản trên URL**. Tra key trước khi khóa **và tra lại ngay sau khi khóa** tài khoản, trước khi kiểm tra trạng thái, số dư. Nếu 2 request trùng key đến đồng thời bị DB chặn `UNIQUE(created_by, idempotency_key)`, đọc lại kết quả của request đầu trong **transaction mới** (`Propagation.REQUIRES_NEW`).
+5. **Idempotency (`BR-08`):** Bắt buộc header `Idempotency-Key` cho nạp, rút, chuyển. `request_hash` băm SHA-256 trên **loại giao dịch + DTO đã parse + id tài khoản trên URL**. Tra key trước khi khóa **và tra lại ngay sau khi khóa** tài khoản, trước khi kiểm tra trạng thái, số dư. Nếu 2 request trùng key đến đồng thời bị DB chặn `UNIQUE(created_by, idempotency_key)`, đọc lại kết quả của request đầu trong **transaction mới** (`Propagation.REQUIRES_NEW`).
 6. **Xác thực tạm thời trước Sprint 4 (`CurrentUserProvider`):**
    - Sprint 2 và Sprint 3 cần `created_by` (cho Idempotency) và `currentUserId` (kiểm tra quyền sở hữu ở `UC-08`), trong khi JWT chưa làm ở Sprint 2–3.
    - Ở **Sprint 2**, tạo interface `CurrentUserProvider` (implementation tạm đọc header `X-User-Id`). Đến **Sprint 4**, chỉ cần thay implementation đọc từ `SecurityContext` (JWT) mà không phải sửa `Service`.

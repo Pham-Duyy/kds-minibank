@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v1.8](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v1.9](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -93,6 +93,8 @@ Response thành công (201):
 ```
 
 Lỗi nghiệp vụ: `IDEMPOTENCY_KEY_REQUIRED`, `INVALID_AMOUNT`, `ACCOUNT_NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `ACCOUNT_NOT_ACTIVE`, `INSUFFICIENT_BALANCE`
+
+Được rút tới khi còn 0 đồng. `amount` trong response luôn là số dương. Lỗi `INSUFFICIENT_BALANCE` không ghi số dư hiện tại. Dùng lại key của một lần nạp cho lần rút trả `IDEMPOTENCY_KEY_REUSED`.
 
 ### 3.3. Nạp tiền
 

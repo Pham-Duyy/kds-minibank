@@ -124,7 +124,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
             case CUSTOMER_NOT_FOUND, ACCOUNT_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case EMAIL_ALREADY_EXISTS, ID_NUMBER_ALREADY_EXISTS, IDEMPOTENCY_KEY_REUSED,
-                 ACCOUNT_NOT_ACTIVE, ACCOUNT_LIMIT_REACHED -> HttpStatus.CONFLICT;
+                 ACCOUNT_NOT_ACTIVE, INSUFFICIENT_BALANCE, ACCOUNT_LIMIT_REACHED -> HttpStatus.CONFLICT;
         };
     }
 
