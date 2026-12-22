@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: minibank
+  config:
+    # Doc bien moi truong tu file .env khi chay o may lap trinh vien (file nay khong commit)
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${MINIBANK_DB_URL:jdbc:postgresql://localhost:5432/minibank}
+    username: ${MINIBANK_DB_USERNAME}
+    password: ${MINIBANK_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway quan ly schema; Hibernate chi kiem tra entity co khop bang khong
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC

@@ -1,0 +1,58 @@
+# CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
+
+> **Nguồn sự thật duy nhất (Single Source of Truth):**
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v1.4).
+> - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
+> - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
+
+---
+
+## 1. Tech Stack & Cấu trúc package
+
+- **Stack:** Java 21 (LTS), Spring Boot, Spring Data JPA, Hibernate, PostgreSQL 17, Flyway, Spring Security + JWT + BCrypt, Bean Validation, Maven Wrapper (`./mvnw` / `mvnw.cmd`).
+- **Package gốc:** `com.kds.minibank` (`controller/`, `service/`, `repository/`, `entity/`, `dto/`, `exception/`, `config/`).
+
+---
+
+## 2. Kiến trúc phân lớp (Strict Layering)
+
+- **`Controller`**: Chỉ nhận JSON, validate DTO (`@Valid`), gọi `Service`, trả DTO + HTTP status. **Cấm** chứa logic nghiệp vụ hoặc gọi thẳng `Repository`.
+- **`Service`**: Áp dụng `BR-01`–`BR-19`, quản lý `@Transactional` và khóa bản ghi. **Cấm** biết về HTTP (`HttpStatus`, `HttpServletRequest`).
+- **`Repository`**: Chỉ đọc/ghi qua Spring Data JPA & Pessimistic Lock. **Cấm** quyết định nghiệp vụ.
+- **`GlobalExceptionHandler`**: Chuyển mọi lỗi thành `{ status, errorCode, message, timestamp }`. **Cấm** trả stack trace. Phải bắt `DataIntegrityViolationException` (lỗi `UNIQUE` đồng thời) và đổi sang HTTP `409` tương ứng, không bao giờ để ra `500`.
+
+---
+
+## 3. Quy chuẩn kỹ thuật BẮT BUỘC
+
+1. **Tiền tệ:** Dùng `long` (Java) / `BIGINT` (PostgreSQL), đơn vị VND. **Cấm** `double` / `float`.
+2. **Thời gian:** DB dùng `TIMESTAMPTZ`, Java dùng `Instant`, cấu hình `spring.jpa.properties.hibernate.jdbc.time_zone=UTC`. Ngày/tháng nghiệp vụ (`BR-07`, `UC-09`) tính theo **`Asia/Ho_Chi_Minh`**.
+3. **Khóa bản ghi (`BR-16`):**
+   - Mọi thao tác ghi lên `account` (nạp, rút, chuyển, khóa/mở/đóng) phải `SELECT ... FOR UPDATE` (`@Lock(LockModeType.PESSIMISTIC_WRITE)`) **trước**, rồi mới kiểm tra điều kiện trên dữ liệu đã khóa (tránh *check-then-act*).
+   - Khóa nhiều tài khoản theo **`id` tăng dần** (tránh *deadlock*).
+   - Mở tài khoản (`UC-04`): khóa bản ghi `customer` trước khi đếm số tài khoản chưa đóng.
+   - Bổ sung `@Version` trên `Account` làm lớp bảo vệ thứ hai chống *lost update*.
+4. **Sổ cái & Sao kê:** Mọi giao dịch ghi vào `account_transaction` + `account_entry` (`balance_after`). Sao kê (`UC-09`) đọc từ `account_entry` và sắp xếp theo **`id DESC`**.
+5. **Idempotency (`BR-08`):** Bắt buộc header `Idempotency-Key` cho nạp, rút, chuyển. `request_hash` băm SHA-256 trên **DTO đã parse + id tài khoản trên URL**. Nếu 2 request trùng key đến đồng thời bị DB chặn `UNIQUE(created_by, idempotency_key)`, đọc lại kết quả của request đầu trong **transaction mới** (`Propagation.REQUIRES_NEW`).
+6. **Xác thực tạm thời trước Sprint 4 (`CurrentUserProvider`):**
+   - Sprint 2 và Sprint 3 cần `created_by` (cho Idempotency) và `currentUserId` (kiểm tra quyền sở hữu ở `UC-08`), trong khi JWT chưa làm ở Sprint 2–3.
+   - Ở **Sprint 2**, tạo interface `CurrentUserProvider` (implementation tạm đọc header `X-User-Id`). Đến **Sprint 4**, chỉ cần thay implementation đọc từ `SecurityContext` (JWT) mà không phải sửa `Service`.
+7. **Flyway & Khởi tạo nhân viên:**
+   - Flyway chỉ tạo bảng và index. **Cấm** đưa mật khẩu hoặc seed user vào file SQL migration.
+   - Tài khoản `ADMIN` (và `TELLER` ở profile `dev`) khởi tạo bằng code Java lúc app start từ biến môi trường (`MINIBANK_ADMIN_*`, `MINIBANK_TELLER_*`), `temp_password_expires_at = NULL`.
+
+---
+
+## 4. Quy tắc kiểm thử (Testing Rules)
+
+- **Cấm dùng H2:** Integration test và concurrency test **bắt buộc dùng Testcontainers PostgreSQL** (PostgreSQL thật), tuyệt đối không dùng H2 in-memory vì H2 không mô phỏng đúng `SELECT ... FOR UPDATE` và transaction abort.
+- **Bảo vệ tính trung thực của test:** **TUYỆT ĐỐI KHÔNG** sửa hoặc xóa test chỉ để chạy cho pass. Nếu nghi ngờ test case sai hoặc mâu thuẫn với đặc tả, dừng lại và báo user.
+- **Coverage & Tiêu chuẩn:** Mỗi `BR-xx` phải có ít nhất 1 unit test. Ở Sprint 5, cấu hình **JaCoCo** trong `pom.xml` để đo độ phủ code tầng `service` đạt tối thiểu **70%**.
+
+---
+
+## 5. Quy trình làm việc & Bảo mật
+
+- **Làm theo Ticket:** Mỗi ticket làm trên một nhánh riêng dạng `feature/KDS-0xx-<mo-ta-ngan>`, **không commit trực tiếp lên `main`**.
+- **Bảo mật cấu hình:** Tuyệt đối không commit mật khẩu DB, `JWT_SECRET`, hoặc mật khẩu nhân viên vào code, `application.yml` hay Git. Mọi secret đọc từ biến môi trường.
+- **Logging:** Dùng SLF4J log mọi request (thời điểm, người gọi, API, status, thời gian xử lý). **Cấm** log mật khẩu và token.
