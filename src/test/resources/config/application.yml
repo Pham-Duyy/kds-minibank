@@ -1,0 +1,9 @@
+# De test khong phu thuoc file .env tren may: khong tu tao nhan vien luc khoi dong.
+minibank:
+  staff:
+    admin:
+      username: ""
+      password: ""
+    teller:
+      username: ""
+      password: ""

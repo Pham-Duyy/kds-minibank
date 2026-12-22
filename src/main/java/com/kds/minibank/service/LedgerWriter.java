@@ -1,0 +1,52 @@
+package com.kds.minibank.service;
+
+import com.kds.minibank.entity.Account;
+import com.kds.minibank.entity.AccountEntry;
+import com.kds.minibank.entity.AccountTransaction;
+import com.kds.minibank.entity.TransactionType;
+import com.kds.minibank.repository.AccountEntryRepository;
+import com.kds.minibank.repository.AccountTransactionRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Noi DUY NHAT duoc doi so du: moi lan doi luon ghi kem giao dich va but toan (BR-06, BR-17).
+ * Tai khoan truyen vao phai da duoc khoa (BR-16), nen bat buoc goi ben trong transaction co san.
+ */
+@Service
+@Transactional(propagation = Propagation.MANDATORY)
+public class LedgerWriter {
+
+    private final AccountTransactionRepository transactionRepository;
+    private final AccountEntryRepository entryRepository;
+    private final Clock clock;
+
+    public LedgerWriter(AccountTransactionRepository transactionRepository,
+            AccountEntryRepository entryRepository, Clock clock) {
+        this.transactionRepository = transactionRepository;
+        this.entryRepository = entryRepository;
+        this.clock = clock;
+    }
+
+    /** Tra ve giao dich va but toan cua tai khoan duoc nap. */
+    public Posting deposit(Account account, long amount, String description, IdempotentRequest request) {
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        AccountTransaction transaction = transactionRepository.save(new AccountTransaction(
+                TransactionType.DEPOSIT, null, account.getId(), amount, description,
+                request.userId(), request.key(), request.hash(), now));
+        return new Posting(transaction, post(transaction, account, amount));
+    }
+
+    private AccountEntry post(AccountTransaction transaction, Account account, long delta) {
+        long balanceAfter = account.changeBalance(delta);
+        return entryRepository.save(new AccountEntry(
+                transaction.getId(), account.getId(), delta, balanceAfter, transaction.getCreatedAt()));
+    }
+
+    public record Posting(AccountTransaction transaction, AccountEntry entry) {
+    }
+}

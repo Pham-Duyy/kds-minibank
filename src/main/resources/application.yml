@@ -8,6 +8,10 @@ spring:
     url: ${MINIBANK_DB_URL:jdbc:postgresql://localhost:5432/minibank}
     username: ${MINIBANK_DB_USERNAME}
     password: ${MINIBANK_DB_PASSWORD}
+  jackson:
+    deserialization:
+      # Tien la so nguyen: tu choi 1000.5 thay vi am tham cat thanh 1000
+      accept-float-as-int: false
   jpa:
     open-in-view: false
     hibernate:
@@ -15,3 +19,13 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+
+minibank:
+  staff:
+    admin:
+      username: ${MINIBANK_ADMIN_USERNAME:}
+      password: ${MINIBANK_ADMIN_PASSWORD:}
+    # Chi tao o profile dev
+    teller:
+      username: ${MINIBANK_TELLER_USERNAME:}
+      password: ${MINIBANK_TELLER_PASSWORD:}

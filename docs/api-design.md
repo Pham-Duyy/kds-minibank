@@ -2,13 +2,14 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v1.7](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v1.8](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
 - Định dạng dữ liệu: JSON (`Content-Type: application/json`), tên field kiểu `camelCase`
 - Xác thực: header `Authorization: Bearer <token>` (trừ `POST /auth/login`)
-- Nạp, rút, chuyển tiền: bắt buộc header `Idempotency-Key` (chuỗi UUID do client sinh)
+- Nạp, rút, chuyển tiền: bắt buộc header `Idempotency-Key` (nên là UUID do client sinh, tối đa 64 ký tự)
+- **Tạm thời tới Sprint 4:** nạp, rút, chuyển tiền xác định người gọi bằng header `X-User-Id` (id trong bảng `app_user`); thiếu hoặc sai trả `401 UNAUTHENTICATED`
 - Số tiền: số nguyên, đơn vị VND (không dùng số thập phân)
 - Thời gian: ISO-8601 có múi giờ, ví dụ `2026-12-18T09:00:00+07:00`
 - `{id}` trong URL là số định danh, ví dụ `/accounts/{id}` → `/accounts/1`
