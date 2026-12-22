@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.kds.minibank.dto.RegisterCustomerResponse;
 import com.kds.minibank.exception.BusinessException;
 import com.kds.minibank.exception.ErrorCode;
+import com.kds.minibank.service.AccountService;
 import com.kds.minibank.service.CustomerService;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -36,6 +37,9 @@ class CustomerControllerTest {
 
     @MockitoBean
     CustomerService customerService;
+
+    @MockitoBean
+    AccountService accountService;
 
     @Test
     void register_valid_returns201WithTemporaryPassword() throws Exception {

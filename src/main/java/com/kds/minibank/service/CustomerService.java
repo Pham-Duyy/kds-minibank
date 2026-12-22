@@ -1,5 +1,7 @@
 package com.kds.minibank.service;
 
+import com.kds.minibank.dto.CustomerResponse;
+import com.kds.minibank.dto.PageResponse;
 import com.kds.minibank.dto.RegisterCustomerRequest;
 import com.kds.minibank.dto.RegisterCustomerResponse;
 import com.kds.minibank.entity.AppUser;
@@ -15,6 +17,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,6 +74,16 @@ public class CustomerService {
         AppUser user = appUserRepository.save(AppUser.forCustomer(customer, passwordHash, expiresAt));
 
         return RegisterCustomerResponse.of(customer, user.getUsername(), temporaryPassword, expiresAt);
+    }
+
+    /** UC-03: khong co ten thi tra toan bo khach hang. */
+    @Transactional(readOnly = true)
+    public PageResponse<CustomerResponse> search(String name, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id"));
+        Page<Customer> customers = name == null || name.isBlank()
+                ? customerRepository.findAll(pageable)
+                : customerRepository.findByFullNameContainingIgnoreCase(name.strip(), pageable);
+        return PageResponse.from(customers, CustomerResponse::from);
     }
 
     /** BR-10. */
