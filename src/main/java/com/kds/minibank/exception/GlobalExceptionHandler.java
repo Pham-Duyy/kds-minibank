@@ -1,28 +1,51 @@
 package com.kds.minibank.exception;
 
 import java.time.Instant;
+import java.util.stream.Collectors;
+import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(AccountNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleAccountNotFound(AccountNotFoundException e) {
-        return build(HttpStatus.NOT_FOUND, e.getErrorCode(), e.getMessage());
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
+        return build(statusOf(e.getCode()), e.getErrorCode(), e.getMessage());
+    }
+
+    /**
+     * Hai yeu cau trung nhau den cung luc: buoc kiem tra o Service deu qua, rang buoc UNIQUE chan yeu cau sau.
+     * Doi thanh ma 409 tuong ung (SRS muc 8.4).
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        String constraint = e.getCause() instanceof ConstraintViolationException c ? c.getConstraintName() : null;
+        return switch (constraint) {
+            // username cua khach chinh la email
+            case "uk_customer_email", "uk_app_user_username" ->
+                    build(HttpStatus.CONFLICT, ErrorCode.EMAIL_ALREADY_EXISTS.name(), "Email da duoc su dung");
+            case "uk_customer_id_number" ->
+                    build(HttpStatus.CONFLICT, ErrorCode.ID_NUMBER_ALREADY_EXISTS.name(), "So giay to da duoc su dung");
+            case null, default -> handleUnexpected(e);
+        };
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -52,13 +75,37 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(statusCode).headers(headers).body(error);
     }
 
-    /** Body khong phai JSON hop le (BR/SRS 8.4: INVALID_JSON), tach rieng khoi VALIDATION_ERROR. */
+    /**
+     * Body khong phai JSON hop le: INVALID_JSON. JSON dung cu phap nhung sai kieu du lieu
+     * (vi du ngay sinh "abc"): VALIDATION_ERROR (SRS muc 8.4).
+     */
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
-        ErrorResponse error = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "INVALID_JSON",
-                "Body khong phai JSON hop le", Instant.now());
+        boolean wrongType = ex.getCause() instanceof MismatchedInputException;
+        ErrorResponse error = new ErrorResponse(HttpStatus.BAD_REQUEST.value(),
+                wrongType ? "VALIDATION_ERROR" : "INVALID_JSON",
+                wrongType ? "Du lieu sai dinh dang" : "Body khong phai JSON hop le", Instant.now());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(headers).body(error);
+    }
+
+    /** Loi tu @Valid: chi neu ten truong, khong tra lai gia tri nguoi dung da gui. */
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+            HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        String fields = ex.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getField).distinct().sorted().collect(Collectors.joining(", "));
+        ErrorResponse error = new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "VALIDATION_ERROR",
+                "Du lieu khong hop le: " + fields, Instant.now());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(headers).body(error);
+    }
+
+    private static HttpStatus statusOf(ErrorCode code) {
+        return switch (code) {
+            case CUSTOMER_UNDERAGE -> HttpStatus.BAD_REQUEST;
+            case ACCOUNT_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case EMAIL_ALREADY_EXISTS, ID_NUMBER_ALREADY_EXISTS -> HttpStatus.CONFLICT;
+        };
     }
 
     private static String frameworkErrorCode(HttpStatus status) {

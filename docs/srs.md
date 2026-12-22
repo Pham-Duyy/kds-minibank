@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 1.4 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 1.5 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 22/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -25,6 +25,7 @@
 | 1.2 | 21/12/2026 | Phạm Khương Duy | Sửa theo review vòng 2: chuyển tiền theo số tài khoản; khóa khách hàng khi mở tài khoản; token sau đổi mật khẩu; tài khoản khởi tạo; UC-14 Cấp lại mật khẩu; bảng chuyển trạng thái; làm rõ hạn mức, `request_hash`, thứ tự 403/404, sắp xếp bút toán. Chi tiết ở mục 12.2 |
 | 1.3 | 21/12/2026 | Phạm Khương Duy | Sửa theo review vòng 3: chuyển kiểm tra nguồn ≠ đích xuống sau khi tìm tài khoản đích; `request_hash` băm trên DTO; ghi rõ nhân viên ở prod và các hạn chế đã biết; sửa ERD. Chi tiết ở mục 12.3 |
 | 1.4 | 22/12/2026 | Phạm Khương Duy | Sửa theo review trước Sprint 1: tạo `app_user` từ Sprint 1; Flyway chỉ tạo bảng và index; làm rõ 403/404 của UC-05; đồng bộ `api-design.md`. Chi tiết ở mục 12.4 |
+| 1.5 | 22/12/2026 | Phạm Khương Duy | Làm rõ định dạng dữ liệu nhập của UC-02. Chi tiết ở mục 12.5 |
 
 ---
 
@@ -70,7 +71,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.4" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "1.5" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -296,6 +297,7 @@ Tác nhân: `TELLER`, `ADMIN`. Giống UC-07 nhưng cộng tiền, tạo giao d�
 | :--- | :--- |
 | **Tác nhân** | TELLER, ADMIN |
 | **Dữ liệu nhập** | Họ tên, ngày sinh, số giấy tờ tùy thân, số điện thoại, email |
+| **Định dạng** | Số giấy tờ: CCCD 12 chữ số <br>Số điện thoại: 10 chữ số, bắt đầu bằng `0` <br>Email: không phân biệt hoa thường, lưu dạng chữ thường |
 | **Kết quả thành công** | Tạo khách hàng và tài khoản đăng nhập vai trò `CUSTOMER`; trả `201` <br>• Tên đăng nhập = `email` của khách <br>• Hệ thống sinh mật khẩu tạm ngẫu nhiên, chỉ hiển thị **một lần** trong response cho người tạo để đưa khách <br>• Mật khẩu tạm có hiệu lực **24 giờ**; `must_change_password = true` (`BR-19`) |
 | **Ngoại lệ** | Thiếu trường hoặc sai định dạng → `400 VALIDATION_ERROR` <br>Chưa đủ 18 tuổi → `400 CUSTOMER_UNDERAGE` (`BR-10`) <br>Trùng email / số giấy tờ → `409 EMAIL_ALREADY_EXISTS` / `ID_NUMBER_ALREADY_EXISTS` (`BR-09`). Hai yêu cầu trùng đến cùng lúc thì ràng buộc `UNIQUE` chặn yêu cầu sau, cũng trả 409 này |
 
@@ -732,3 +734,10 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 2 | Mục 3.4 ghi Flyway tạo dữ liệu khởi tạo, trái với mục 5.10 | Flyway chỉ tạo bảng và index | 3.4 |
 | 3 | `api-design.md` còn theo thiết kế ban đầu, lệch với SRS | Đồng bộ `api-design.md` lên bản 0.2 | 8 |
 | 4 | UC-05 chưa nói trả 403 hay 404 khi tài khoản không tồn tại | `CUSTOMER`: 403; `TELLER`, `ADMIN`: 404 | 5.12, 8.4 |
+
+### 12.5. Phiên bản 1.5 (khi làm UC-02)
+
+| # | Vấn đề ở bản 1.4 | Đã chốt ở bản 1.5 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | UC-02 ghi "sai định dạng" nhưng chưa nêu định dạng | CCCD 12 chữ số; điện thoại 10 chữ số, bắt đầu bằng `0` | 5.4 |
+| 2 | Chưa rõ email có phân biệt hoa thường khi xét trùng (BR-09) | Không phân biệt; lưu dạng chữ thường | 5.4 |

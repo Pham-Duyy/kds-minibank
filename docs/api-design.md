@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v1.4](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v1.5](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -156,6 +156,41 @@ Response thành công (200):
 ```
 
 Khi tài khoản không tồn tại: `CUSTOMER` nhận `403 ACCOUNT_ACCESS_DENIED`; `TELLER`, `ADMIN` nhận `404 ACCOUNT_NOT_FOUND` (SRS mục 5.12).
+
+### 3.6. Đăng ký khách hàng
+
+`POST /customers`
+
+Request body:
+
+```json
+{
+  "fullName": "Nguyen Van A",
+  "dateOfBirth": "2000-01-01",
+  "idNumber": "001200000001",
+  "email": "a@example.com",
+  "phone": "0900000001"
+}
+```
+
+Response thành công (201). `temporaryPassword` chỉ xuất hiện **một lần** trong response này và hết hạn sau 24 giờ:
+
+```json
+{
+  "id": 1,
+  "fullName": "Nguyen Van A",
+  "dateOfBirth": "2000-01-01",
+  "idNumber": "001200000001",
+  "email": "a@example.com",
+  "phone": "0900000001",
+  "createdAt": "2026-12-22T09:00:00+07:00",
+  "username": "a@example.com",
+  "temporaryPassword": "<mat khau tam>",
+  "temporaryPasswordExpiresAt": "2026-12-23T09:00:00+07:00"
+}
+```
+
+Lỗi nghiệp vụ: `VALIDATION_ERROR`, `CUSTOMER_UNDERAGE`, `EMAIL_ALREADY_EXISTS`, `ID_NUMBER_ALREADY_EXISTS`
 
 ## 4. Định dạng lỗi
 
