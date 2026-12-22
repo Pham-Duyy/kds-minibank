@@ -85,6 +85,33 @@ class CashServiceTest {
                 .isNotEqualTo(base);
     }
 
+    @ParameterizedTest
+    @ValueSource(longs = {1, 1_000_000_000})
+    void br01_withdrawBoundaryAmounts_areAccepted(long amount) {
+        when(cashExecutor.withdraw(eq(7L), eq(amount), any(), any())).thenReturn(RESPONSE);
+
+        assertThat(service.withdraw(7L, "key", new CashRequest(amount, null))).isEqualTo(RESPONSE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, -1, 1_000_000_001, Long.MIN_VALUE})
+    void br01_withdrawAmountsOutOfRange_areRejected(long amount) {
+        assertThatThrownBy(() -> service.withdraw(7L, "key", new CashRequest(amount, null)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ErrorCode.INVALID_AMOUNT));
+        verifyNoInteractions(cashExecutor);
+    }
+
+    @Test
+    void br08_withdrawUniqueViolation_returnsResultOfFirstRequest() {
+        when(cashExecutor.findPrevious(any())).thenReturn(Optional.empty());
+        when(cashExecutor.withdraw(anyLong(), anyLong(), any(), any()))
+                .thenThrow(new DataIntegrityViolationException("uk"));
+        when(cashExecutor.findPreviousInNewTransaction(any())).thenReturn(Optional.of(RESPONSE));
+
+        assertThat(service.withdraw(7L, "key", new CashRequest(100L, null))).isEqualTo(RESPONSE);
+    }
+
     private static String hash(Object... content) {
         return IdempotentRequest.of(5L, "key", TransactionType.DEPOSIT, content).hash();
     }

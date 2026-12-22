@@ -6,10 +6,11 @@ import com.kds.minibank.entity.TransactionType;
 import com.kds.minibank.exception.BusinessException;
 import com.kds.minibank.exception.ErrorCode;
 import java.util.Optional;
+import java.util.function.Function;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-/** UC-06. Co y KHONG dat @Transactional: khi vuong UNIQUE phai doc lai ngoai transaction da bi huy. */
+/** UC-06, UC-07. Co y KHONG dat @Transactional: khi vuong UNIQUE phai doc lai ngoai transaction da bi huy. */
 @Service
 public class CashService {
 
@@ -24,9 +25,20 @@ public class CashService {
     }
 
     public CashResponse deposit(long accountId, String idempotencyKey, CashRequest request) {
+        return execute(TransactionType.DEPOSIT, accountId, idempotencyKey, request, idempotent ->
+                cashExecutor.deposit(accountId, request.amount(), request.description(), idempotent));
+    }
+
+    public CashResponse withdraw(long accountId, String idempotencyKey, CashRequest request) {
+        return execute(TransactionType.WITHDRAWAL, accountId, idempotencyKey, request, idempotent ->
+                cashExecutor.withdraw(accountId, request.amount(), request.description(), idempotent));
+    }
+
+    private CashResponse execute(TransactionType type, long accountId, String idempotencyKey, CashRequest request,
+            Function<IdempotentRequest, CashResponse> action) {
         long amount = request.amount();
         IdempotentRequest idempotent = IdempotentRequest.of(currentUserProvider.currentUserId(), idempotencyKey,
-                TransactionType.DEPOSIT, accountId, amount, request.description());
+                type, accountId, amount, request.description());
         requireValidAmount(amount);
 
         Optional<CashResponse> previous = cashExecutor.findPrevious(idempotent);
@@ -34,7 +46,7 @@ public class CashService {
             return previous.get();
         }
         try {
-            return cashExecutor.deposit(accountId, amount, request.description(), idempotent);
+            return action.apply(idempotent);
         } catch (DataIntegrityViolationException e) {
             // Cung key nhung khac tai khoan thi hai yeu cau khong cho nhau o buoc khoa, UNIQUE chan o day
             return cashExecutor.findPreviousInNewTransaction(idempotent).orElseThrow(() -> e);
