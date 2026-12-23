@@ -80,6 +80,7 @@ public class SecurityConfig {
                         .requestMatchers("/customers/**").hasAnyRole(staff)
                         .requestMatchers(HttpMethod.POST, "/accounts", "/accounts/{id}/deposits",
                                 "/accounts/{id}/withdrawals").hasAnyRole(staff)
+                        .requestMatchers(HttpMethod.PATCH, "/accounts/{id}").hasRole(ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/transfers").hasRole(CUSTOMER.name())
                         .anyRequest().hasAnyRole(everyone))
                 .oauth2ResourceServer(server -> server

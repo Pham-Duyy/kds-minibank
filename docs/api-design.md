@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v2.3](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v2.4](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -130,7 +130,7 @@ Lỗi nghiệp vụ: như rút tiền, trừ `INSUFFICIENT_BALANCE`
 
 `PATCH /accounts/{id}`
 
-Request body (`status`: `LOCKED`, `ACTIVE` hoặc `CLOSED`; `reason` bắt buộc):
+Request body (`status`: đúng một trong ba chữ `LOCKED`, `ACTIVE`, `CLOSED`; `reason` bắt buộc, tối đa 255 ký tự):
 
 ```json
 {
@@ -141,7 +141,9 @@ Request body (`status`: `LOCKED`, `ACTIVE` hoặc `CLOSED`; `reason` bắt buộ
 
 Response thành công (200): thông tin tài khoản sau khi cập nhật.
 
-Lỗi nghiệp vụ: `ACCOUNT_NOT_FOUND`, `INVALID_STATUS_TRANSITION`, `ACCOUNT_BALANCE_NOT_ZERO`
+Lỗi: `VALIDATION_ERROR`, `ACCOUNT_NOT_FOUND`, `INVALID_STATUS_TRANSITION`, `ACCOUNT_BALANCE_NOT_ZERO`
+
+Gửi lại một yêu cầu đã thành công sẽ nhận `INVALID_STATUS_TRANSITION`; gọi `GET /accounts/{id}` để biết trạng thái hiện tại.
 
 ### 3.5. Xem một tài khoản
 

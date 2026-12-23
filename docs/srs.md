@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 2.3 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 2.4 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -34,6 +34,7 @@
 | 2.1 | 23/12/2026 | Phạm Khương Duy | Chốt Q1 (hạn mức chung), Q3 (miễn phí chuyển tiền); làm rõ định dạng số tài khoản đích và thông báo lỗi của UC-08. Chi tiết ở mục 12.11 |
 | 2.2 | 23/12/2026 | Phạm Khương Duy | Chốt Q4 (chỉ đăng ký tại quầy), Q5 (khách vẫn xem được tài khoản bị khóa); làm rõ UC-01, khóa ký JWT, thứ tự lỗi 401/403. Chi tiết ở mục 12.12 |
 | 2.3 | 23/12/2026 | Phạm Khương Duy | Làm rõ UC-13 (độ dài tối đa, ký tự được dùng, thứ tự lỗi, khóa bản ghi) và response của UC-14. Chi tiết ở mục 12.13 |
+| 2.4 | 23/12/2026 | Phạm Khương Duy | Làm rõ UC-11, UC-12: giá trị `status`, giới hạn lý do, tài khoản không tồn tại, gửi lại yêu cầu. Chi tiết ở mục 12.14 |
 
 ---
 
@@ -79,7 +80,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.3" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.4" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -333,13 +334,13 @@ Tác nhân: `TELLER`, `ADMIN`. Giống UC-07 nhưng cộng tiền, tạo giao d�
 | Thuộc tính | Nội dung |
 | :--- | :--- |
 | **Tác nhân** | ADMIN |
-| **Dữ liệu nhập** | Trạng thái mới (`LOCKED`, `ACTIVE`, `CLOSED`) và lý do (bắt buộc) |
-| **Cách xử lý** | Khóa bản ghi tài khoản trước (`BR-16`), kiểm tra trạng thái hiện tại trên dữ liệu đã khóa, rồi chỉ cập nhật cột `status` |
+| **Dữ liệu nhập** | Trạng thái mới, đúng một trong ba chữ `LOCKED`, `ACTIVE`, `CLOSED` <br>Lý do: bắt buộc, không chỉ có khoảng trắng, tối đa 255 ký tự |
+| **Cách xử lý** | Khóa bản ghi tài khoản trước (`BR-16`), kiểm tra trạng thái hiện tại trên dữ liệu đã khóa, rồi chỉ cập nhật cột `status` (và `version`) |
 | **Kết quả thành công** | Đổi trạng thái; ghi nhật ký người đổi, thời điểm, lý do (`BR-13`); trả `200` |
-| **Ngoại lệ** | Chuyển trạng thái không hợp lệ → `409 INVALID_STATUS_TRANSITION` <br>Đóng tài khoản còn tiền → `409 ACCOUNT_BALANCE_NOT_ZERO` (`BR-14`) |
+| **Ngoại lệ** | Trạng thái hoặc lý do sai → `400 VALIDATION_ERROR` <br>Tài khoản không tồn tại → `404 ACCOUNT_NOT_FOUND` <br>Chuyển trạng thái không hợp lệ → `409 INVALID_STATUS_TRANSITION` <br>Đóng tài khoản còn tiền → `409 ACCOUNT_BALANCE_NOT_ZERO` (`BR-14`) |
 
 **Bảng chuyển trạng thái hợp lệ:**
-Mọi cặp trạng thái không có trong bảng (kể cả giữ nguyên trạng thái, ví dụ `ACTIVE → ACTIVE`) đều trả `409 INVALID_STATUS_TRANSITION`.
+Mọi cặp trạng thái không có trong bảng (kể cả giữ nguyên trạng thái, ví dụ `ACTIVE → ACTIVE`) đều trả `409 INVALID_STATUS_TRANSITION`. Vì vậy gửi lại một yêu cầu đã thành công cũng nhận lỗi này, và không ghi nhật ký lần hai.
 
 | Từ | Sang | Cho phép | Điều kiện |
 | :--- | :--- | :---: | :--- |
@@ -853,3 +854,13 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 4 | Đăng nhập khi mật khẩu tạm còn hạn, tới lúc đổi thì đã hết hạn | `401 TEMP_PASSWORD_EXPIRED` | 5.9 |
 | 5 | Đổi và cấp lại mật khẩu cùng lúc | Khóa bản ghi `APP_USER` trước khi kiểm tra | 5.9 |
 | 6 | Chưa nói response của UC-14 | Tên đăng nhập, mật khẩu tạm, hạn | 5.11 |
+
+### 12.14. Phiên bản 2.4 (khi làm UC-11 và UC-12)
+
+| # | Vấn đề ở bản 2.3 | Đã chốt ở bản 2.4 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Thư viện JSON mặc định hiểu `"status": 2` là `CLOSED`, dễ đóng nhầm tài khoản | Chỉ nhận đúng ba chữ; còn lại `400 VALIDATION_ERROR` | 5.6 |
+| 2 | Chưa nói lý do rỗng hoặc quá dài thì sao | `400 VALIDATION_ERROR`; tối đa 255 ký tự | 5.6 |
+| 3 | Chưa nói khi tài khoản không tồn tại | `404 ACCOUNT_NOT_FOUND` | 5.6 |
+| 4 | Hibernate mặc định ghi lại mọi cột khi đổi trạng thái | Chỉ ghi `status` và `version` | 5.6 |
+| 5 | Gửi lại yêu cầu đã thành công thì trả gì | `409 INVALID_STATUS_TRANSITION`, không ghi nhật ký lần hai | 5.6 |

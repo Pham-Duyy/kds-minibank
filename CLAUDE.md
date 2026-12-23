@@ -1,7 +1,7 @@
 # CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
 
 > **Nguồn sự thật duy nhất (Single Source of Truth):**
-> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v2.3).
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v2.4).
 > - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
 > - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
 
@@ -32,6 +32,7 @@
    - Khóa nhiều tài khoản theo **`id` tăng dần** (tránh *deadlock*).
    - Mở tài khoản (`UC-04`): khóa bản ghi `customer` trước khi đếm số tài khoản chưa đóng.
    - Đổi, cấp lại mật khẩu (`UC-13`, `UC-14`): khóa bản ghi `app_user` trước khi kiểm tra mật khẩu hiện tại.
+   - Đổi trạng thái (`UC-11`, `UC-12`) chỉ qua `AccountStatusService`, để luôn có nhật ký `account_status_log` (`BR-13`). Field nhận từ JSON không dùng kiểu enum trực tiếp, vì Jackson đọc số `2` thành giá trị thứ ba.
    - Bổ sung `@Version` trên `Account` làm lớp bảo vệ thứ hai chống *lost update*.
 4. **Sổ cái & Sao kê:** Mọi giao dịch ghi vào `account_transaction` + `account_entry` (`balance_after`). Sao kê (`UC-09`) đọc từ `account_entry` và sắp xếp theo **`id DESC`**.
 5. **Idempotency (`BR-08`):** Bắt buộc header `Idempotency-Key` cho nạp, rút, chuyển. `request_hash` băm SHA-256 trên **loại giao dịch + DTO đã parse + id tài khoản trên URL**. Tra key trước khi khóa **và tra lại ngay sau khi khóa** tài khoản, trước khi kiểm tra trạng thái, số dư. Nếu 2 request trùng key đến đồng thời bị DB chặn `UNIQUE(created_by, idempotency_key)`, đọc lại kết quả của request đầu trong **transaction mới** (`Propagation.REQUIRES_NEW`).
