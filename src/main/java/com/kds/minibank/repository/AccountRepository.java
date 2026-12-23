@@ -19,6 +19,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     Optional<Account> findByAccountNumber(String accountNumber);
 
+    boolean existsByIdAndCustomerId(long id, long customerId);
+
     long countByCustomerIdAndStatusNot(long customerId, AccountStatus status);
 
     Page<Account> findByCustomerId(long customerId, Pageable pageable);

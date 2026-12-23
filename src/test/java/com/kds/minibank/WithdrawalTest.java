@@ -6,9 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.kds.minibank.entity.AccountStatus;
 import com.kds.minibank.entity.TransactionType;
+import com.kds.minibank.entity.UserRole;
 import com.kds.minibank.repository.AccountRepository;
 import com.kds.minibank.service.CashExecutor;
 import com.kds.minibank.service.IdempotentRequest;
+import com.kds.minibank.service.JwtService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -44,6 +46,9 @@ class WithdrawalTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    JwtService jwtService;
 
     @Autowired
     AccountRepository accountRepository;
@@ -330,12 +335,12 @@ class WithdrawalTest {
         return mockMvc.perform(request).andReturn().getResponse();
     }
 
-    private static MockHttpServletRequestBuilder request(
+    private MockHttpServletRequestBuilder request(
             String operation, long accountId, Long userId, String key, String body) {
         MockHttpServletRequestBuilder request = post("/accounts/" + accountId + "/" + operation)
                 .contentType(MediaType.APPLICATION_JSON).content(body);
         if (userId != null) {
-            request.header("X-User-Id", userId);
+            request.header("Authorization", "Bearer " + jwtService.issue(userId, UserRole.TELLER, false));
         }
         if (key != null) {
             request.header("Idempotency-Key", key);

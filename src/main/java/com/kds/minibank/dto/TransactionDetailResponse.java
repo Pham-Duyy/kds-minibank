@@ -13,7 +13,11 @@ public record TransactionDetailResponse(
         Side to,
         Instant createdAt) {
 
-    /** Mot phia cua giao dich, kem so du cua tai khoan do ngay sau giao dich. */
-    public record Side(String accountNumber, long balanceAfter) {
+    /** Mot phia cua giao dich. balanceAfter = null khi nguoi xem la khach va tai khoan nay khong phai cua ho. */
+    public record Side(String accountNumber, Long balanceAfter) {
+
+        public Side(String accountNumber, long balanceAfter) {
+            this(accountNumber, Long.valueOf(balanceAfter));
+        }
     }
 }

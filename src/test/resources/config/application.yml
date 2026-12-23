@@ -1,5 +1,8 @@
 # De test khong phu thuoc file .env tren may: khong tu tao nhan vien luc khoi dong.
 minibank:
+  jwt:
+    # Sinh ngau nhien moi lan chay test, khong ghi khoa vao Git
+    secret: ${random.uuid}${random.uuid}
   staff:
     admin:
       username: ""

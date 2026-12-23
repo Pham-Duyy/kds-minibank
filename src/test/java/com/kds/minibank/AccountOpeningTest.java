@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.kds.minibank.entity.Account;
 import com.kds.minibank.entity.AccountStatus;
+import com.kds.minibank.entity.UserRole;
 import com.kds.minibank.repository.AccountRepository;
+import com.kds.minibank.service.JwtService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -36,6 +38,9 @@ class AccountOpeningTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    JwtService jwtService;
 
     @Autowired
     AccountRepository accountRepository;
@@ -162,6 +167,7 @@ class AccountOpeningTest {
 
     private MockHttpServletResponse open(long id) throws Exception {
         return mockMvc.perform(post("/accounts").contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + jwtService.issue(1L, UserRole.TELLER, false))
                 .content("{\"customerId\":" + id + "}")).andReturn().getResponse();
     }
 

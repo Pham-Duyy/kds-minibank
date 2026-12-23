@@ -23,6 +23,9 @@ class AccountServiceTest {
     @Mock
     AccountRepository accountRepository;
 
+    @Mock
+    AccountAccessGuard accessGuard;
+
     @InjectMocks
     AccountService accountService;
 
