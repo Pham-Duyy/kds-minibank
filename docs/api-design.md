@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v2.4](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v2.5](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
