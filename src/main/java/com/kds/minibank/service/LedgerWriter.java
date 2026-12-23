@@ -46,9 +46,24 @@ public class LedgerWriter {
         return new Posting(transaction, post(transaction, account, -amount));
     }
 
+    /** Tra ve giao dich va but toan cua tai khoan NGUON. now: moc thoi gian da dung de tinh han muc ngay. */
+    public Posting transfer(Account source, Account destination, long amount, String description,
+            IdempotentRequest request, Instant now) {
+        AccountTransaction transaction = record(TransactionType.TRANSFER, source.getId(), destination.getId(),
+                amount, description, request, now);
+        AccountEntry sourceEntry = post(transaction, source, -amount);
+        post(transaction, destination, amount);
+        return new Posting(transaction, sourceEntry);
+    }
+
     private AccountTransaction record(TransactionType type, Long fromAccountId, Long toAccountId, long amount,
             String description, IdempotentRequest request) {
-        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        return record(type, fromAccountId, toAccountId, amount, description, request,
+                clock.instant().truncatedTo(ChronoUnit.MICROS));
+    }
+
+    private AccountTransaction record(TransactionType type, Long fromAccountId, Long toAccountId, long amount,
+            String description, IdempotentRequest request, Instant now) {
         return transactionRepository.save(new AccountTransaction(type, fromAccountId, toAccountId, amount,
                 description, request.userId(), request.key(), request.hash(), now));
     }
