@@ -10,11 +10,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Tai khoan thanh toan. Tien: long, don vi VND. */
+/**
+ * Tai khoan thanh toan. Tien: long, don vi VND.
+ * DynamicUpdate: doi trang thai chi ghi cot status va version, khong ghi lai so du (SRS muc 5.6).
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "account")
 public class Account {
 
@@ -82,6 +87,11 @@ public class Account {
 
     public AccountStatus getStatus() {
         return status;
+    }
+
+    /** Chi AccountStatusService duoc goi, de moi lan doi trang thai deu co nhat ky (BR-13). */
+    public void changeStatus(AccountStatus newStatus) {
+        status = newStatus;
     }
 
     public Instant getCreatedAt() {
