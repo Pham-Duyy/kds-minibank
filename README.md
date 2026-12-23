@@ -114,6 +114,8 @@ Nếu chạy bằng Maven, database phải đang chạy như ở mục 4:
 ./mvnw spring-boot:run "-Dspring-boot.run.arguments=--reset-admin-password"
 ```
 
+### Gọi thử bằng Postman
+
 1. Trong Postman, bấm **Import** và chọn file `docs/postman/MiniBank.postman_collection.json`.
 2. Mở tab **Variables** của collection MiniBank, điền `adminPassword` bằng mật khẩu `ADMIN` hiện tại.
 3. Gửi các request lần lượt từ trên xuống. Token, mã khách hàng và mã tài khoản được lưu tự động.
