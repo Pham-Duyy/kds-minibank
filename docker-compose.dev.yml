@@ -1,0 +1,6 @@
+# Mo cong database cho may lap trinh vien, de chay ung dung bang Maven:
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d minibank-db
+services:
+  minibank-db:
+    ports:
+      - "127.0.0.1:5432:5432"

@@ -1,0 +1,6 @@
+# Chi dua vao image nhung gi can de build. Nho vay .env, .git khong the lot vao.
+*
+!.mvn
+!mvnw
+!pom.xml
+!src

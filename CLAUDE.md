@@ -1,7 +1,7 @@
 # CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
 
 > **Nguồn sự thật duy nhất (Single Source of Truth):**
-> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v2.5).
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v2.6).
 > - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
 > - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
 
@@ -51,13 +51,15 @@
 
 - **Cấm dùng H2:** Integration test và concurrency test **bắt buộc dùng Testcontainers PostgreSQL** (PostgreSQL thật), tuyệt đối không dùng H2 in-memory vì H2 không mô phỏng đúng `SELECT ... FOR UPDATE` và transaction abort.
 - **Bảo vệ tính trung thực của test:** **TUYỆT ĐỐI KHÔNG** sửa hoặc xóa test chỉ để chạy cho pass. Nếu nghi ngờ test case sai hoặc mâu thuẫn với đặc tả, dừng lại và báo user.
-- **Coverage & Tiêu chuẩn:** Mỗi `BR-xx` phải có ít nhất 1 unit test. Ở Sprint 5, cấu hình **JaCoCo** trong `pom.xml` để đo độ phủ code tầng `service` đạt tối thiểu **70%**.
+- **Coverage & Tiêu chuẩn:** Mỗi `BR-xx` phải có ít nhất 1 unit test. **JaCoCo** trong `pom.xml` đo độ phủ dòng code tầng `service`, tối thiểu **70%**; `./mvnw verify` báo lỗi nếu thấp hơn.
 
 ---
 
 ## 5. Quy trình làm việc & Bảo mật
 
 - **Làm theo Ticket:** Mỗi ticket làm trên một nhánh riêng dạng `feature/KDS-0xx-<mo-ta-ngan>`, **không commit trực tiếp lên `main`**.
+- **CI:** `.github/workflows/ci.yml` chạy `./mvnw verify` và build image cho mỗi PR. Không đưa secret vào CI.
+- **Docker:** `docker-compose.yml` không mở cổng database; khi chạy bằng Maven dùng thêm `docker-compose.dev.yml` (xem `README.md`). Biến môi trường mới phải khai báo ở cả `.env.example` và `docker-compose.yml`.
 - **Bảo mật cấu hình:** Tuyệt đối không commit mật khẩu DB, `JWT_SECRET`, hoặc mật khẩu nhân viên vào code, `application.yml` hay Git. Mọi secret đọc từ biến môi trường.
 - **Logging:** Dùng SLF4J log mọi request (thời điểm, người gọi, API, status, thời gian xử lý). **Cấm** log mật khẩu và token.
   - `RequestLoggingFilter` lo việc này, nằm ngay ngoài Security Filter; không ghi query, header, body.
