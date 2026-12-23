@@ -4,6 +4,7 @@ import com.kds.minibank.dto.ChangePasswordRequest;
 import com.kds.minibank.dto.ChangePasswordResponse;
 import com.kds.minibank.dto.ResetPasswordResponse;
 import com.kds.minibank.entity.AppUser;
+import com.kds.minibank.entity.UserRole;
 import com.kds.minibank.exception.BusinessException;
 import com.kds.minibank.exception.ErrorCode;
 import com.kds.minibank.repository.AppUserRepository;
@@ -11,16 +12,21 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * UC-13, UC-14. Ca hai khoa ban ghi app_user truoc: neu khong, nguoi biet mat khau cu co the doi mat khau
+ * UC-13, UC-14 va cap lai cho ADMIN. Tat ca khoa ban ghi app_user truoc: neu khong, nguoi biet mat khau cu co the doi mat khau
  * cung luc voi viec cap lai va ghi de len mat khau tam vua cap.
  */
 @Service
 public class PasswordService {
+
+    private static final Logger log = LoggerFactory.getLogger(PasswordService.class);
 
     private static final int MIN_CHARACTERS = 8;
     /** BCrypt khong bam duoc mat khau dai hon. */
@@ -70,6 +76,25 @@ public class PasswordService {
         AppUser user = appUserRepository.findByCustomerIdForUpdate(customerId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CUSTOMER_NOT_FOUND,
                         "Khach hang khong ton tai: " + customerId));
+        return issueTemporaryPassword(user);
+    }
+
+    /**
+     * Cap lai cho ADMIN, chi goi tu dong lenh tren may chu (SRS muc 5.10). Khong dung BusinessException vi
+     * loi o day khong bao gio toi client HTTP.
+     */
+    @Transactional
+    public ResetPasswordResponse resetAdmin() {
+        List<AppUser> admins = appUserRepository.findByRoleForUpdate(UserRole.ADMIN);
+        if (admins.size() != 1) {
+            throw new IllegalStateException("Can dung mot tai khoan ADMIN, hien co " + admins.size());
+        }
+        ResetPasswordResponse reset = issueTemporaryPassword(admins.getFirst());
+        log.warn("Cap lai mat khau ADMIN, id {}", admins.getFirst().getId());
+        return reset;
+    }
+
+    private ResetPasswordResponse issueTemporaryPassword(AppUser user) {
         // PostgreSQL luu toi micro giay; cat o day de response giong gia tri trong database
         Instant expiresAt = clock.instant().truncatedTo(ChronoUnit.MICROS).plus(TemporaryPasswordGenerator.TTL);
         String temporaryPassword = passwordGenerator.generate();

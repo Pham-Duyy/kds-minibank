@@ -3,6 +3,7 @@ package com.kds.minibank.repository;
 import com.kds.minibank.entity.AppUser;
 import com.kds.minibank.entity.UserRole;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -23,4 +24,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM AppUser u WHERE u.customerId = :customerId")
     Optional<AppUser> findByCustomerIdForUpdate(long customerId);
+
+    /** Nhu tren, tim theo vai tro. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM AppUser u WHERE u.role = :role ORDER BY u.id")
+    List<AppUser> findByRoleForUpdate(UserRole role);
 }

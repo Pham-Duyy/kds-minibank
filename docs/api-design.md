@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v2.7](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v2.8](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -362,7 +362,7 @@ Lỗi: `VALIDATION_ERROR`, `WRONG_CURRENT_PASSWORD`, `TEMP_PASSWORD_EXPIRED`, `W
 
 ### 3.14. Cấp lại mật khẩu tạm
 
-`POST /customers/{id}/reset-password` (không có body)
+`POST /customers/{id}/reset-password` (không có body). Chỉ dùng cho khách hàng; `ADMIN` quên mật khẩu thì cấp lại bằng dòng lệnh, không có API (SRS mục 5.10).
 
 Response thành công (200), mật khẩu tạm chỉ hiện một lần:
 

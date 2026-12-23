@@ -96,6 +96,32 @@ Nếu `minibank-app` đang chạy trong Docker, dừng nó trước (`docker com
 
 Payload của từng API: [docs/api-design.md](docs/api-design.md).
 
+### Quên mật khẩu ADMIN
+
+Chạy lệnh này trên máy đang chạy MiniBank. Hệ thống không cần dừng:
+
+```powershell
+docker compose run --rm minibank-app --reset-admin-password
+```
+
+Mật khẩu tạm hiện **một lần** ở cuối màn hình và có hạn 24 giờ. Đăng nhập bằng mật khẩu đó rồi đổi mật khẩu (`POST /auth/change-password`). Quá hạn thì chạy lại lệnh. Token `ADMIN` đã cấp trước đó còn dùng được tối đa 30 phút.
+
+Nếu image được build từ bản 1.0.0 thì build lại trước: `docker compose up -d --build`. Bản cũ không có lệnh này và sẽ chạy thành một ứng dụng bình thường; nhấn `Ctrl+C` để thoát.
+
+Nếu chạy bằng Maven, database phải đang chạy như ở mục 4:
+
+```powershell
+./mvnw spring-boot:run "-Dspring-boot.run.arguments=--reset-admin-password"
+```
+
+### Gọi thử bằng Postman
+
+1. Trong Postman, bấm **Import** và chọn file `docs/postman/MiniBank.postman_collection.json`.
+2. Mở tab **Variables** của collection MiniBank, điền `adminPassword` bằng mật khẩu `ADMIN` hiện tại.
+3. Gửi các request lần lượt từ trên xuống. Token, mã khách hàng và mã tài khoản được lưu tự động.
+
+`ADMIN` phải đổi mật khẩu khởi tạo trước (bước 2 ở trên). Không export hay chia sẻ collection khi đã điền mật khẩu.
+
 ## 6. Chạy test
 
 ```powershell
@@ -112,6 +138,7 @@ GitHub Actions chạy cùng lệnh này và build thử image cho mỗi Pull Req
 | :--- | :--- |
 | Compose báo `Hay tao file .env` hoặc `Hay dat JWT_SECRET` | Điền biến còn thiếu trong `.env` (mục 2) |
 | Log báo `password authentication failed` | Mật khẩu database chỉ được đặt khi tạo volume lần đầu. Dùng lại mật khẩu cũ, hoặc xóa volume nếu không cần dữ liệu |
+| Quên mật khẩu `ADMIN` | Cấp lại mật khẩu tạm (mục 5) |
 | Log báo `Chua co tai khoan ADMIN` | Điền `MINIBANK_ADMIN_*` rồi chạy lại ứng dụng |
 | Chạy bằng Maven báo không kết nối được `localhost:5432` | Chạy database kèm `docker-compose.dev.yml` (mục 4) |
 | Cổng 8080 đang bị dùng | Dừng ứng dụng đang chạy bằng cách còn lại (Docker hoặc Maven) |

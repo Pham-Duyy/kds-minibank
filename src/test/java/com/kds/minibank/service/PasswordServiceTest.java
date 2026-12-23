@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -137,6 +138,36 @@ class PasswordServiceTest {
     void reset_unknownCustomer_isNotFound() {
         assertThatThrownBy(() -> service.reset(99L)).isInstanceOfSatisfying(BusinessException.class,
                 e -> assertThat(e.getCode()).isEqualTo(ErrorCode.CUSTOMER_NOT_FOUND));
+    }
+
+    @Test
+    void br19_resetAdmin_issuesTemporaryPasswordFor24Hours() {
+        AppUser admin = AppUser.forStaff("admin", passwordEncoder.encode(CURRENT), UserRole.ADMIN);
+        admin.changePassword(passwordEncoder.encode(CURRENT));
+        when(appUserRepository.findByRoleForUpdate(UserRole.ADMIN)).thenReturn(List.of(admin));
+
+        ResetPasswordResponse response = service.resetAdmin();
+
+        assertThat(response.username()).isEqualTo("admin");
+        assertThat(response.temporaryPasswordExpiresAt()).isEqualTo(NOW.plus(Duration.ofHours(24)));
+        assertThat(passwordEncoder.matches(response.temporaryPassword(), admin.getPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches(CURRENT, admin.getPasswordHash())).isFalse();
+        assertThat(admin.isMustChangePassword()).isTrue();
+        assertThat(admin.getTempPasswordExpiresAt()).isEqualTo(NOW.plus(Duration.ofHours(24)));
+    }
+
+    @Test
+    void resetAdmin_withoutExactlyOneAdmin_changesNothing() {
+        AppUser first = AppUser.forStaff("admin-1", "bam-1", UserRole.ADMIN);
+        AppUser second = AppUser.forStaff("admin-2", "bam-2", UserRole.ADMIN);
+        when(appUserRepository.findByRoleForUpdate(UserRole.ADMIN))
+                .thenReturn(List.of()).thenReturn(List.of(first, second));
+
+        assertThatThrownBy(service::resetAdmin).isInstanceOf(IllegalStateException.class).hasMessageContaining("0");
+        assertThatThrownBy(service::resetAdmin).isInstanceOf(IllegalStateException.class).hasMessageContaining("2");
+
+        assertThat(first.getPasswordHash()).isEqualTo("bam-1");
+        assertThat(second.getPasswordHash()).isEqualTo("bam-2");
     }
 
     @Test
