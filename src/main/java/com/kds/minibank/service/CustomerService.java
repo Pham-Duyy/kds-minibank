@@ -11,7 +11,6 @@ import com.kds.minibank.exception.ErrorCode;
 import com.kds.minibank.repository.AppUserRepository;
 import com.kds.minibank.repository.CustomerRepository;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -30,7 +29,6 @@ public class CustomerService {
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int MINIMUM_AGE = 18;
-    private static final Duration TEMP_PASSWORD_TTL = Duration.ofHours(24);
 
     private final CustomerRepository customerRepository;
     private final AppUserRepository appUserRepository;
@@ -67,7 +65,7 @@ public class CustomerService {
 
         String temporaryPassword = passwordGenerator.generate();
         String passwordHash = passwordEncoder.encode(temporaryPassword);
-        Instant expiresAt = now.plus(TEMP_PASSWORD_TTL);
+        Instant expiresAt = now.plus(TemporaryPasswordGenerator.TTL);
 
         Customer customer = customerRepository.save(new Customer(null, request.fullName().strip(),
                 request.dateOfBirth(), request.idNumber(), email, request.phone(), now));

@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 2.2 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 2.3 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -33,6 +33,7 @@
 | 2.0 | 22/12/2026 | Phạm Khương Duy | Làm rõ UC-09, UC-10: response, định dạng `month`, số dư nhân viên thấy; thêm mã `TRANSACTION_NOT_FOUND`. Chi tiết ở mục 12.10 |
 | 2.1 | 23/12/2026 | Phạm Khương Duy | Chốt Q1 (hạn mức chung), Q3 (miễn phí chuyển tiền); làm rõ định dạng số tài khoản đích và thông báo lỗi của UC-08. Chi tiết ở mục 12.11 |
 | 2.2 | 23/12/2026 | Phạm Khương Duy | Chốt Q4 (chỉ đăng ký tại quầy), Q5 (khách vẫn xem được tài khoản bị khóa); làm rõ UC-01, khóa ký JWT, thứ tự lỗi 401/403. Chi tiết ở mục 12.12 |
+| 2.3 | 23/12/2026 | Phạm Khương Duy | Làm rõ UC-13 (độ dài tối đa, ký tự được dùng, thứ tự lỗi, khóa bản ghi) và response của UC-14. Chi tiết ở mục 12.13 |
 
 ---
 
@@ -78,7 +79,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.2" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.3" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -367,9 +368,10 @@ Khi `mustChangePassword = true`, token chỉ dùng được cho `POST /auth/chan
 | :--- | :--- |
 | **Tác nhân** | Tất cả (đã đăng nhập) |
 | **Dữ liệu nhập** | Mật khẩu hiện tại, mật khẩu mới |
-| **Quy tắc** | Mật khẩu mới tối thiểu 8 ký tự, có cả chữ và số, khác mật khẩu hiện tại |
+| **Quy tắc** | Mật khẩu mới tối thiểu 8 ký tự, có cả chữ và số, khác mật khẩu hiện tại <br>Tối đa 72 byte (giới hạn của BCrypt; chữ có dấu chiếm 2–3 byte) <br>Được dùng chữ có dấu, khoảng trắng, ký tự đặc biệt; lưu đúng như người dùng gõ |
 | **Kết quả thành công** | Lưu mật khẩu mới (BCrypt); `must_change_password = false`; xóa hạn mật khẩu tạm; trả `200` kèm `accessToken` mới |
-| **Ngoại lệ** | Sai mật khẩu hiện tại → `400 WRONG_CURRENT_PASSWORD` <br>Mật khẩu mới không đạt quy tắc → `400 WEAK_PASSWORD` |
+| **Ngoại lệ** | Sai mật khẩu hiện tại → `400 WRONG_CURRENT_PASSWORD` <br>Mật khẩu tạm đã quá 24 giờ, kể cả khi token còn hạn → `401 TEMP_PASSWORD_EXPIRED` <br>Mật khẩu mới không đạt quy tắc → `400 WEAK_PASSWORD` <br>Kiểm tra theo đúng thứ tự trên, dừng ở lỗi đầu tiên |
+| **Đồng thời** | Khóa bản ghi `APP_USER` trước khi kiểm tra mật khẩu hiện tại, để người biết mật khẩu cũ không ghi đè được mật khẩu tạm vừa cấp lại (UC-14) |
 
 ### 5.10. Tài khoản nhân viên
 Bản phát hành 1.0 không có chức năng tạo nhân viên qua API. Tài khoản nhân viên được tạo **lúc ứng dụng khởi động**:
@@ -389,7 +391,7 @@ Nếu thiếu biến môi trường, ứng dụng vẫn khởi động và ghi c
 | :--- | :--- |
 | **Tác nhân** | TELLER, ADMIN (khách đến quầy, đã xác minh giấy tờ) |
 | **Dữ liệu nhập** | Mã khách hàng |
-| **Kết quả thành công** | Sinh mật khẩu tạm mới, chỉ hiển thị **một lần** cho người thao tác; mật khẩu cũ hết hiệu lực; hạn 24 giờ; `must_change_password = true`; trả `200` |
+| **Kết quả thành công** | Sinh mật khẩu tạm mới, chỉ hiển thị **một lần** cho người thao tác; mật khẩu cũ hết hiệu lực; hạn 24 giờ; `must_change_password = true`; trả `200` kèm tên đăng nhập, mật khẩu tạm và hạn của nó |
 | **Ngoại lệ** | Khách hàng không tồn tại → `404 CUSTOMER_NOT_FOUND` |
 | **Dùng khi** | Mật khẩu tạm hết hạn (`401 TEMP_PASSWORD_EXPIRED`) hoặc khách quên mật khẩu |
 
@@ -840,3 +842,14 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 6 | Vừa còn mật khẩu tạm vừa sai vai trò thì trả lỗi nào | `PASSWORD_CHANGE_REQUIRED` | 2.3 |
 | 7 | Chưa nói ẩn số dư bên kia ở UC-10 bằng cách nào | `balanceAfter` là `null` | 5.7 |
 | 8 | Nhân viên gọi UC-08 tạm nhận `ACCOUNT_ACCESS_DENIED` | `ACCESS_DENIED` theo vai trò | 5.1 |
+
+### 12.13. Phiên bản 2.3 (khi làm UC-13 và UC-14)
+
+| # | Vấn đề ở bản 2.2 | Đã chốt ở bản 2.3 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Chưa nói độ dài tối đa của mật khẩu; BCrypt chỉ nhận 72 byte | Dài hơn 72 byte → `400 WEAK_PASSWORD` | 5.9 |
+| 2 | Chưa nói mật khẩu được dùng những ký tự nào | Mọi ký tự, lưu đúng như gõ; cần ít nhất một chữ và một số | 5.9 |
+| 3 | Vừa sai mật khẩu hiện tại vừa có mật khẩu mới yếu thì báo lỗi nào | `WRONG_CURRENT_PASSWORD` | 5.9 |
+| 4 | Đăng nhập khi mật khẩu tạm còn hạn, tới lúc đổi thì đã hết hạn | `401 TEMP_PASSWORD_EXPIRED` | 5.9 |
+| 5 | Đổi và cấp lại mật khẩu cùng lúc | Khóa bản ghi `APP_USER` trước khi kiểm tra | 5.9 |
+| 6 | Chưa nói response của UC-14 | Tên đăng nhập, mật khẩu tạm, hạn | 5.11 |

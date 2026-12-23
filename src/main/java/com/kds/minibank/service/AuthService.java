@@ -7,7 +7,6 @@ import com.kds.minibank.exception.BusinessException;
 import com.kds.minibank.exception.ErrorCode;
 import com.kds.minibank.repository.AppUserRepository;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.Locale;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,17 +42,11 @@ public class AuthService {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "Sai ten dang nhap hoac mat khau");
         }
         // Chi xet han khi mat khau da dung, neu khong loi nay cho biet tai khoan co ton tai
-        if (isTemporaryPasswordExpired(user)) {
+        if (user.isTemporaryPasswordExpired(clock.instant())) {
             throw new BusinessException(ErrorCode.TEMP_PASSWORD_EXPIRED, "Mat khau tam da het han");
         }
         return new LoginResponse(
                 jwtService.issue(user.getId(), user.getRole(), user.isMustChangePassword()),
                 user.getRole(), user.isMustChangePassword());
-    }
-
-    /** BR-19. Nhan vien khoi tao khong co han (expiresAt = null). */
-    private boolean isTemporaryPasswordExpired(AppUser user) {
-        Instant expiresAt = user.getTempPasswordExpiresAt();
-        return user.isMustChangePassword() && expiresAt != null && !clock.instant().isBefore(expiresAt);
     }
 }
