@@ -1,5 +1,30 @@
-# Database cho may lap trinh vien. Container minibank-app se them o Sprint 5.
+# Chay ca he thong: docker compose up -d --build
+# Bien moi truong doc tu file .env (xem .env.example).
 services:
+  minibank-app:
+    build: .
+    image: minibank-app
+    container_name: minibank-app
+    depends_on:
+      minibank-db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      # Trong Docker, database nam o container minibank-db, khong phai localhost nhu trong .env
+      MINIBANK_DB_URL: jdbc:postgresql://minibank-db:5432/minibank
+      MINIBANK_DB_USERNAME: ${MINIBANK_DB_USERNAME:?Hay tao file .env tu .env.example}
+      MINIBANK_DB_PASSWORD: ${MINIBANK_DB_PASSWORD:?Hay tao file .env tu .env.example}
+      JWT_SECRET: ${JWT_SECRET:?Hay dat JWT_SECRET trong .env, xem README.md}
+      MINIBANK_ADMIN_USERNAME: ${MINIBANK_ADMIN_USERNAME:-}
+      MINIBANK_ADMIN_PASSWORD: ${MINIBANK_ADMIN_PASSWORD:-}
+      MINIBANK_TELLER_USERNAME: ${MINIBANK_TELLER_USERNAME:-}
+      MINIBANK_TELLER_PASSWORD: ${MINIBANK_TELLER_PASSWORD:-}
+    ports:
+      # Chi mo cho may nay. HTTPS can mot reverse proxy dat phia truoc.
+      - "127.0.0.1:8080:8080"
+
+  # Khong mo cong ra ngoai: chi minibank-app ket noi duoc (SRS muc 3.5).
+  # Khi chay ung dung bang Maven, dung them docker-compose.dev.yml.
   minibank-db:
     image: postgres:17
     container_name: minibank-db
@@ -7,12 +32,11 @@ services:
       POSTGRES_DB: minibank
       POSTGRES_USER: ${MINIBANK_DB_USERNAME:?Hay tao file .env tu .env.example}
       POSTGRES_PASSWORD: ${MINIBANK_DB_PASSWORD:?Hay tao file .env tu .env.example}
-    ports:
-      - "127.0.0.1:5432:5432"
     volumes:
       - minibank-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      # Kiem tra qua TCP: luc tao database lan dau, server tam chi nghe qua socket va chua dung duoc
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
       retries: 10

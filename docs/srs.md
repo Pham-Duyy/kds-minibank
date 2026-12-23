@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 2.5 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 2.7 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -36,6 +36,8 @@
 | 2.3 | 23/12/2026 | Phạm Khương Duy | Làm rõ UC-13 (độ dài tối đa, ký tự được dùng, thứ tự lỗi, khóa bản ghi) và response của UC-14. Chi tiết ở mục 12.13 |
 | 2.4 | 23/12/2026 | Phạm Khương Duy | Làm rõ UC-11, UC-12: giá trị `status`, giới hạn lý do, tài khoản không tồn tại, gửi lại yêu cầu. Chi tiết ở mục 12.14 |
 | 2.5 | 23/12/2026 | Phạm Khương Duy | Làm rõ nhật ký request và mức log của từng môi trường. Chi tiết ở mục 12.15 |
+| 2.6 | 23/12/2026 | Phạm Khương Duy | Làm rõ cách đóng gói, mở cổng, CI và cách đo độ phủ; thêm câu hỏi mở Q9. Chi tiết ở mục 12.16 |
+| 2.7 | 23/12/2026 | Phạm Khương Duy | Chốt Q9 (bản 1.0 không deploy lên máy chủ); ghi rõ ràng buộc `UNIQUE` của `app_user.customer_id`. Chi tiết ở mục 12.17 |
 
 ---
 
@@ -81,7 +83,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.5" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.7" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -180,7 +182,8 @@ kds-minibank/
 │   └── config/                   cấu hình Security, JWT, ...
 ├── src/main/resources/application.yml
 ├── src/test/java/...             unit test, integration test
-├── Dockerfile, docker-compose.yml
+├── .github/workflows/ci.yml      CI: test, độ phủ, build image
+├── Dockerfile, docker-compose.yml, docker-compose.dev.yml
 └── pom.xml
 ```
 
@@ -204,6 +207,10 @@ kds-minibank/
 
 ### 3.5. Kiến trúc triển khai
 Hệ thống chạy bằng Docker Compose gồm 2 container: `minibank-app` (ứng dụng Spring Boot, cổng 8080) và `minibank-db` (PostgreSQL, cổng 5432, chỉ cho `minibank-app` kết nối). Dữ liệu PostgreSQL lưu trên volume để không mất khi khởi động lại.
+
+- Cổng 8080 chỉ mở cho chính máy chạy Docker (`127.0.0.1`). Bản phát hành 1.0 không deploy lên máy chủ (Q9). Nếu sau này deploy, HTTPS do reverse proxy đặt phía trước đảm nhận.
+- Cổng 5432 không mở ra ngoài. Khi lập trình và chạy ứng dụng bằng Maven, dùng thêm `docker-compose.dev.yml` để mở cổng này cho máy lập trình viên.
+- Container chạy profile `prod` nếu không đặt `SPRING_PROFILES_ACTIVE`, và không chạy bằng user root.
 
 | Môi trường | Mục đích | Cấu hình |
 | :--- | :--- | :--- |
@@ -529,7 +536,7 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `username` | `VARCHAR(100)` | NOT NULL, UNIQUE | Tên đăng nhập; với khách là email |
 | `password_hash` | `VARCHAR(100)` | NOT NULL | Mật khẩu đã băm BCrypt |
 | `role` | `VARCHAR(10)` | `CUSTOMER` / `TELLER` / `ADMIN` | Vai trò |
-| `customer_id` | `BIGINT` | FK → CUSTOMER, NULL được | NULL với nhân viên |
+| `customer_id` | `BIGINT` | FK → CUSTOMER, UNIQUE, NULL được | NULL với nhân viên |
 | `must_change_password` | `BOOLEAN` | NOT NULL | Phải đổi mật khẩu trước khi dùng (BR-19) |
 | `temp_password_expires_at` | `TIMESTAMPTZ` | NULL được | Hạn của mật khẩu tạm; NULL với tài khoản nhân viên khởi tạo |
 
@@ -674,7 +681,7 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 | Thời gian | Cột thời gian kiểu `TIMESTAMPTZ`, Java dùng `Instant`. Đặt `spring.jpa.properties.hibernate.jdbc.time_zone=UTC`. Ngày, tháng nghiệp vụ tính theo `Asia/Ho_Chi_Minh` (`BR-18`). |
 | Hiệu năng | 95% request đọc dữ liệu trả về dưới 300 ms với 100.000 giao dịch trong database. Danh sách luôn phân trang. |
 | Nhật ký | Ghi log mỗi request: thời điểm, người gọi, API, status, thời gian xử lý. Không ghi mật khẩu, token. <br>• Thời điểm: lúc xử lý xong, theo UTC <br>• Người gọi: `userId` trong token; `anonymous` nếu chưa đăng nhập, token không hợp lệ hoặc đang gọi API đăng nhập <br>• API: HTTP method và đường dẫn, không ghi query string (có thể chứa tên khách) <br>• Ghi cả request bị chặn với `401`, `403`; mỗi request một dòng, mức INFO |
-| Kiểm thử | Mỗi quy tắc BR có ít nhất một unit test. Tầng Service đạt tối thiểu 70% độ bao phủ code. |
+| Kiểm thử | Mỗi quy tắc BR có ít nhất một unit test. Tầng Service đạt tối thiểu 70% độ bao phủ code: đo theo dòng code bằng JaCoCo, tính gộp cả package `service`; thấp hơn thì build lỗi. |
 | Vận hành | Chạy bằng Docker. Có profile `dev` và `prod`. Thông tin nhạy cảm đọc từ biến môi trường. |
 | Hạn chế đã biết | • JWT không thu hồi được: sau khi cấp lại mật khẩu (`UC-14`), token cũ vẫn dùng được thêm tối đa 30 phút. Chấp nhận ở bản phát hành 1.0.<br>• ADMIN quên mật khẩu thì bản phát hành 1.0 không có cách cấp lại qua ứng dụng; phải xử lý trực tiếp trên hệ thống (đặt lại biến môi trường và khởi động lại không đủ, vì ADMIN đã tồn tại). Xem Q8. |
 | Khả năng bảo trì | Tuân thủ kiến trúc phân lớp ở mục 3. Mỗi thay đổi đi qua Pull Request và review. |
@@ -686,7 +693,7 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 ### 10.1. Quy trình làm việc
 Mỗi đầu việc là một ticket, làm trên một nhánh riêng và chỉ vào `main` qua Pull Request đã được review. Nhánh `main` luôn ở trạng thái chạy được.
 
-Luồng: `1. Nhận ticket` → `2. Tạo nhánh` → `3. Code + test` → `4. Push + PR` → `5. CI: build, test` → `6. Review` (nếu cần sửa quay lại bước 3) → `7. Merge main` → `8. CD: deploy`.
+Luồng: `1. Nhận ticket` → `2. Tạo nhánh` → `3. Code + test` → `4. Push + PR` → `5. CI: build, test` → `6. Review` (nếu cần sửa quay lại bước 3) → `7. Merge main` → `8. CD: deploy` (chưa áp dụng ở bản phát hành 1.0, xem Q9).
 
 **Định nghĩa "Hoàn thành" (Definition of Done):**
 - Code đúng đặc tả use case và quy tắc BR liên quan
@@ -704,7 +711,7 @@ Luồng: `1. Nhận ticket` → `2. Tạo nhánh` → `3. Code + test` → `4. P
 | 2 | Nạp, rút, sổ cái, lịch sử giao dịch, xử lý lỗi chuẩn | UC-06, 07, 09, 10 | `@Transactional`, khóa bản ghi, phân trang, `@ControllerAdvice` |
 | 3 | Chuyển tiền an toàn | UC-08 | Idempotency, deadlock, test đồng thời |
 | 4 | Đăng nhập, phân quyền, mật khẩu, khóa tài khoản | UC-01, 11, 12, 13, 14 | Spring Security, JWT, lost update |
-| 5 | Đóng gói và triển khai | Toàn bộ | Docker, GitHub Actions, deploy |
+| 5 | Đóng gói và triển khai | Toàn bộ | Docker, GitHub Actions |
 
 ---
 
@@ -722,6 +729,7 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | Q6 | Lịch sử giao dịch cần lưu trữ bao lâu? | Dung lượng database | Chờ chốt |
 | Q7 | Mật khẩu tạm hết hạn hoặc khách quên mật khẩu: ai cấp lại, qua chức năng nào? | UC-01, UC-13 | Đã chốt ở 1.2: UC-14 |
 | Q8 | ADMIN quên mật khẩu thì cấp lại bằng cách nào? | Vận hành | Chờ chốt |
+| Q9 | Deploy lên đâu, và HTTPS đặt ở đâu? | Bước CD (10.1), Sprint 5 | **Đã chốt (23/12/2026):** bản phát hành 1.0 không deploy lên máy chủ, chạy bằng Docker Compose trên máy cá nhân. Vì vậy chưa cần HTTPS |
 
 ---
 
@@ -878,3 +886,20 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 4 | "Thời điểm" là lúc nhận hay lúc xong | Lúc xong, theo UTC | 9 |
 | 5 | "Log chi tiết" ở `dev` là gì | DEBUG cho code của MiniBank và câu SQL, không gồm tham số SQL | 3.5 |
 | 6 | Không chọn profile thì log mức nào | INFO như `prod` | 3.5 |
+
+### 12.16. Phiên bản 2.6 (khi làm Docker, CI)
+
+| # | Vấn đề ở bản 2.5 | Đã chốt ở bản 2.6 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Cổng database chỉ cho `minibank-app`, nhưng khi lập trình cần nối từ máy ngoài | Mặc định đóng; mở bằng `docker-compose.dev.yml` | 3.5 |
+| 2 | Chưa nói deploy lên đâu | Chỉ làm CI; deploy để ở Q9 | 11 |
+| 3 | Client dùng HTTPS, ứng dụng chạy HTTP | Chỉ mở cổng 8080 cho máy chạy Docker; HTTPS do reverse proxy | 3.5 |
+| 4 | Container chạy profile nào | `prod`, đổi bằng `SPRING_PROFILES_ACTIVE` | 3.5 |
+| 5 | "70% độ bao phủ" đo theo gì | Theo dòng code, gộp cả package `service` | 9 |
+
+### 12.17. Phiên bản 2.7 (rà soát trước khi phát hành 1.0)
+
+| # | Vấn đề ở bản 2.6 | Đã chốt ở bản 2.7 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Q9 còn mở: deploy lên đâu | Bản 1.0 không deploy, chạy bằng Docker Compose trên máy cá nhân | 3.5, 10, 11 |
+| 2 | Sơ đồ ghi mỗi khách có tối đa một tài khoản đăng nhập, nhưng bảng cột `APP_USER` chưa ghi ràng buộc | Ghi rõ `UNIQUE` cho `customer_id`, đúng như database | 7.2 |
