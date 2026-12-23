@@ -1,7 +1,7 @@
 # CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
 
 > **Nguồn sự thật duy nhất (Single Source of Truth):**
-> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v2.4).
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-14`), Quy tắc (`BR-01`–`BR-19`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v2.5).
 > - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
 > - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
 
@@ -60,3 +60,5 @@
 - **Làm theo Ticket:** Mỗi ticket làm trên một nhánh riêng dạng `feature/KDS-0xx-<mo-ta-ngan>`, **không commit trực tiếp lên `main`**.
 - **Bảo mật cấu hình:** Tuyệt đối không commit mật khẩu DB, `JWT_SECRET`, hoặc mật khẩu nhân viên vào code, `application.yml` hay Git. Mọi secret đọc từ biến môi trường.
 - **Logging:** Dùng SLF4J log mọi request (thời điểm, người gọi, API, status, thời gian xử lý). **Cấm** log mật khẩu và token.
+  - `RequestLoggingFilter` lo việc này, nằm ngay ngoài Security Filter; không ghi query, header, body.
+  - DTO có mật khẩu hoặc token phải ghi đè `toString()` để che. **Cấm** bật `org.hibernate.orm.jdbc.bind` (in tham số SQL) ở mọi profile.

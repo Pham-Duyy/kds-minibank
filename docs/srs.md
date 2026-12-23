@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 2.4 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 2.5 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -35,6 +35,7 @@
 | 2.2 | 23/12/2026 | Phạm Khương Duy | Chốt Q4 (chỉ đăng ký tại quầy), Q5 (khách vẫn xem được tài khoản bị khóa); làm rõ UC-01, khóa ký JWT, thứ tự lỗi 401/403. Chi tiết ở mục 12.12 |
 | 2.3 | 23/12/2026 | Phạm Khương Duy | Làm rõ UC-13 (độ dài tối đa, ký tự được dùng, thứ tự lỗi, khóa bản ghi) và response của UC-14. Chi tiết ở mục 12.13 |
 | 2.4 | 23/12/2026 | Phạm Khương Duy | Làm rõ UC-11, UC-12: giá trị `status`, giới hạn lý do, tài khoản không tồn tại, gửi lại yêu cầu. Chi tiết ở mục 12.14 |
+| 2.5 | 23/12/2026 | Phạm Khương Duy | Làm rõ nhật ký request và mức log của từng môi trường. Chi tiết ở mục 12.15 |
 
 ---
 
@@ -80,7 +81,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.4" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.5" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -206,8 +207,10 @@ Hệ thống chạy bằng Docker Compose gồm 2 container: `minibank-app` (ứ
 
 | Môi trường | Mục đích | Cấu hình |
 | :--- | :--- | :--- |
-| `dev` | Máy lập trình viên | Profile `dev`, log chi tiết, dữ liệu mẫu |
+| `dev` | Máy lập trình viên | Profile `dev`, log chi tiết (mức DEBUG cho code của MiniBank và câu SQL), dữ liệu mẫu |
 | `prod` | Máy chủ triển khai | Profile `prod`, log mức INFO, thông tin nhạy cảm đọc từ biến môi trường |
+
+Không chọn profile thì log ở mức INFO như `prod`. Không môi trường nào bật log tham số SQL, vì tham số gồm mã băm mật khẩu và thông tin khách hàng.
 
 > **Bảo mật cấu hình:** mật khẩu database và khóa ký JWT **không bao giờ** ghi trong mã nguồn hay đưa lên GitHub; chỉ đọc từ biến môi trường. Khóa ký JWT (`JWT_SECRET`) dài ít nhất 32 byte; thiếu hoặc ngắn hơn thì ứng dụng không khởi động.
 
@@ -670,7 +673,7 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 | Toàn vẹn dữ liệu | Mọi giao dịch tiền chạy trong transaction database. Mọi thao tác ghi lên `ACCOUNT` khóa bản ghi trước (`BR-16`). Yêu cầu đồng thời trên cùng tài khoản không làm sai số dư: có test chạy song song nhiều luồng để chứng minh. Tiền lưu kiểu số nguyên (`long` / `BIGINT`), không dùng `double`. |
 | Thời gian | Cột thời gian kiểu `TIMESTAMPTZ`, Java dùng `Instant`. Đặt `spring.jpa.properties.hibernate.jdbc.time_zone=UTC`. Ngày, tháng nghiệp vụ tính theo `Asia/Ho_Chi_Minh` (`BR-18`). |
 | Hiệu năng | 95% request đọc dữ liệu trả về dưới 300 ms với 100.000 giao dịch trong database. Danh sách luôn phân trang. |
-| Nhật ký | Ghi log mỗi request: thời điểm, người gọi, API, status, thời gian xử lý. Không ghi mật khẩu, token. |
+| Nhật ký | Ghi log mỗi request: thời điểm, người gọi, API, status, thời gian xử lý. Không ghi mật khẩu, token. <br>• Thời điểm: lúc xử lý xong, theo UTC <br>• Người gọi: `userId` trong token; `anonymous` nếu chưa đăng nhập, token không hợp lệ hoặc đang gọi API đăng nhập <br>• API: HTTP method và đường dẫn, không ghi query string (có thể chứa tên khách) <br>• Ghi cả request bị chặn với `401`, `403`; mỗi request một dòng, mức INFO |
 | Kiểm thử | Mỗi quy tắc BR có ít nhất một unit test. Tầng Service đạt tối thiểu 70% độ bao phủ code. |
 | Vận hành | Chạy bằng Docker. Có profile `dev` và `prod`. Thông tin nhạy cảm đọc từ biến môi trường. |
 | Hạn chế đã biết | • JWT không thu hồi được: sau khi cấp lại mật khẩu (`UC-14`), token cũ vẫn dùng được thêm tối đa 30 phút. Chấp nhận ở bản phát hành 1.0.<br>• ADMIN quên mật khẩu thì bản phát hành 1.0 không có cách cấp lại qua ứng dụng; phải xử lý trực tiếp trên hệ thống (đặt lại biến môi trường và khởi động lại không đủ, vì ADMIN đã tồn tại). Xem Q8. |
@@ -864,3 +867,14 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 3 | Chưa nói khi tài khoản không tồn tại | `404 ACCOUNT_NOT_FOUND` | 5.6 |
 | 4 | Hibernate mặc định ghi lại mọi cột khi đổi trạng thái | Chỉ ghi `status` và `version` | 5.6 |
 | 5 | Gửi lại yêu cầu đã thành công thì trả gì | `409 INVALID_STATUS_TRANSITION`, không ghi nhật ký lần hai | 5.6 |
+
+### 12.15. Phiên bản 2.5 (khi làm nhật ký request)
+
+| # | Vấn đề ở bản 2.4 | Đã chốt ở bản 2.5 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | "API" có gồm query string không | Không, chỉ method và đường dẫn | 9 |
+| 2 | Đăng nhập sai thì ghi người gọi là gì | `anonymous`; không ghi tên đăng nhập, vì người dùng hay gõ nhầm mật khẩu vào đó | 9 |
+| 3 | "Người gọi" là gì | `userId`; token không hợp lệ thì `anonymous` | 9 |
+| 4 | "Thời điểm" là lúc nhận hay lúc xong | Lúc xong, theo UTC | 9 |
+| 5 | "Log chi tiết" ở `dev` là gì | DEBUG cho code của MiniBank và câu SQL, không gồm tham số SQL | 3.5 |
+| 6 | Không chọn profile thì log mức nào | INFO như `prod` | 3.5 |
