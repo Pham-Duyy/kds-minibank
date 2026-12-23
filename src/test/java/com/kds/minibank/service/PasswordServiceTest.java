@@ -141,6 +141,25 @@ class PasswordServiceTest {
     }
 
     @Test
+    void resetStaff_onlyForTellers() {
+        AppUser teller = AppUser.forTeller("lan", "Lan", passwordEncoder.encode(CURRENT), NOW);
+        AppUser admin = AppUser.forStaff("admin", "bam", UserRole.ADMIN);
+        when(appUserRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(teller));
+        when(appUserRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
+
+        ResetPasswordResponse response = service.resetStaff(7L);
+
+        assertThat(response.temporaryPasswordExpiresAt()).isEqualTo(NOW.plus(Duration.ofHours(24)));
+        assertThat(passwordEncoder.matches(response.temporaryPassword(), teller.getPasswordHash())).isTrue();
+        assertThat(teller.isMustChangePassword()).isTrue();
+        for (long id : new long[] {1L, 99L}) {
+            assertThatThrownBy(() -> service.resetStaff(id)).isInstanceOfSatisfying(BusinessException.class,
+                    e -> assertThat(e.getCode()).isEqualTo(ErrorCode.STAFF_NOT_FOUND));
+        }
+        assertThat(admin.getPasswordHash()).isEqualTo("bam");
+    }
+
+    @Test
     void br19_resetAdmin_issuesTemporaryPasswordFor24Hours() {
         AppUser admin = AppUser.forStaff("admin", passwordEncoder.encode(CURRENT), UserRole.ADMIN);
         admin.changePassword(passwordEncoder.encode(CURRENT));

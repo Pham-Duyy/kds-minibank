@@ -56,7 +56,11 @@ class AuthorizationTest {
             Map.entry("POST /accounts/{id}/withdrawals", STAFF),
             Map.entry("POST /transfers", Set.of(CUSTOMER)),
             Map.entry("GET /accounts/{id}/transactions", EVERYONE),
-            Map.entry("GET /transactions/{id}", EVERYONE));
+            Map.entry("GET /transactions/{id}", EVERYONE),
+            Map.entry("POST /staff", Set.of(ADMIN)),
+            Map.entry("GET /staff", Set.of(ADMIN)),
+            Map.entry("PATCH /staff/{id}", Set.of(ADMIN)),
+            Map.entry("POST /staff/{id}/reset-password", Set.of(ADMIN)));
 
     @Autowired
     MockMvc mockMvc;

@@ -38,6 +38,14 @@ public class AppUser {
     /** null voi tai khoan nhan vien khoi tao (BR-19). */
     private Instant tempPasswordExpiresAt;
 
+    /** null voi khach hang (ten o bang customer) va nhan vien khoi tao. */
+    @Column(length = 100)
+    private String fullName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10, nullable = false)
+    private UserStatus status;
+
     protected AppUser() {
         // JPA
     }
@@ -50,6 +58,7 @@ public class AppUser {
         this.customerId = customerId;
         this.mustChangePassword = mustChangePassword;
         this.tempPasswordExpiresAt = tempPasswordExpiresAt;
+        this.status = UserStatus.ACTIVE;
     }
 
     /** Dang nhap cua khach: username = email, dung mat khau tam (UC-02, BR-19). */
@@ -61,6 +70,18 @@ public class AppUser {
     /** Nhan vien khoi tao: phai doi mat khau nhung khong co han, de khong bi khoa ngoai (BR-19). */
     public static AppUser forStaff(String username, String passwordHash, UserRole role) {
         return new AppUser(username, passwordHash, role, null, true, null);
+    }
+
+    /** Giao dich vien do ADMIN tao, dung mat khau tam (UC-15, BR-19). */
+    public static AppUser forTeller(String username, String fullName, String tempPasswordHash, Instant expiresAt) {
+        AppUser teller = new AppUser(username, tempPasswordHash, UserRole.TELLER, null, true, expiresAt);
+        teller.fullName = fullName;
+        return teller;
+    }
+
+    /** UC-17. */
+    public void changeStatus(UserStatus next) {
+        this.status = next;
     }
 
     /** UC-13: mat khau do chinh nguoi dung dat, khong con han. */
@@ -108,5 +129,13 @@ public class AppUser {
 
     public Instant getTempPasswordExpiresAt() {
         return tempPasswordExpiresAt;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public UserStatus getStatus() {
+        return status;
     }
 }

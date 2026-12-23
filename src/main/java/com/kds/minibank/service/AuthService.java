@@ -3,6 +3,7 @@ package com.kds.minibank.service;
 import com.kds.minibank.dto.LoginRequest;
 import com.kds.minibank.dto.LoginResponse;
 import com.kds.minibank.entity.AppUser;
+import com.kds.minibank.entity.UserStatus;
 import com.kds.minibank.exception.BusinessException;
 import com.kds.minibank.exception.ErrorCode;
 import com.kds.minibank.repository.AppUserRepository;
@@ -41,7 +42,10 @@ public class AuthService {
         if (user == null || !passwordMatches) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "Sai ten dang nhap hoac mat khau");
         }
-        // Chi xet han khi mat khau da dung, neu khong loi nay cho biet tai khoan co ton tai
+        // Chi xet trang thai va han khi mat khau da dung, neu khong loi nay cho biet tai khoan co ton tai
+        if (user.getStatus() == UserStatus.DISABLED) {
+            throw new BusinessException(ErrorCode.STAFF_DISABLED, "Tai khoan nhan vien da bi khoa");
+        }
         if (user.isTemporaryPasswordExpired(clock.instant())) {
             throw new BusinessException(ErrorCode.TEMP_PASSWORD_EXPIRED, "Mat khau tam da het han");
         }

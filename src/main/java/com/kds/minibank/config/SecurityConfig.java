@@ -4,8 +4,10 @@ import static com.kds.minibank.entity.UserRole.ADMIN;
 import static com.kds.minibank.entity.UserRole.CUSTOMER;
 import static com.kds.minibank.entity.UserRole.TELLER;
 
+import com.kds.minibank.entity.UserStatus;
 import com.kds.minibank.exception.ErrorCode;
 import com.kds.minibank.exception.ErrorResponse;
+import com.kds.minibank.repository.AppUserRepository;
 import com.kds.minibank.service.JwtService;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.DispatcherType;
@@ -35,6 +37,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
@@ -62,7 +65,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AppUserRepository appUserRepository)
+            throws Exception {
         String[] staff = {TELLER.name(), ADMIN.name()};
         String[] everyone = {CUSTOMER.name(), TELLER.name(), ADMIN.name()};
         return http
@@ -78,6 +82,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/change-password").authenticated()
                         .requestMatchers("/customers/**").hasAnyRole(staff)
+                        .requestMatchers("/staff/**").hasRole(ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/accounts", "/accounts/{id}/deposits",
                                 "/accounts/{id}/withdrawals").hasAnyRole(staff)
                         .requestMatchers(HttpMethod.PATCH, "/accounts/{id}").hasRole(ADMIN.name())
@@ -87,7 +92,8 @@ public class SecurityConfig {
                         .bearerTokenResolver(bearerTokenResolver())
                         .authenticationEntryPoint(unauthenticated())
                         .accessDeniedHandler(accessDenied())
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(SecurityConfig::toAuthentication)))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(
+                                token -> toAuthentication(token, appUserRepository))))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthenticated())
                         .accessDeniedHandler(accessDenied()))
@@ -117,11 +123,18 @@ public class SecurityConfig {
         return request -> login.matches(request) ? null : delegate.resolve(request);
     }
 
-    private static AbstractAuthenticationToken toAuthentication(Jwt jwt) {
+    private static AbstractAuthenticationToken toAuthentication(Jwt jwt, AppUserRepository appUserRepository) {
+        String role = jwt.getClaimAsString(JwtService.ROLE_CLAIM);
+        // BR-20: hoi database o moi request cua TELLER, de khoa nhan vien co hieu luc ngay thay vi cho token
+        // het han. Vai tro khac khong khoa duoc nen khong can hoi.
+        if (TELLER.name().equals(role)
+                && appUserRepository.existsByIdAndStatus(Long.parseLong(jwt.getSubject()), UserStatus.DISABLED)) {
+            throw new InvalidBearerTokenException("Nhan vien da bi khoa");
+        }
         // Thieu co thi coi nhu con phai doi mat khau, de loi khong thanh cap quyen
         boolean mustChangePassword = !Boolean.FALSE.equals(jwt.getClaim(JwtService.MUST_CHANGE_PASSWORD_CLAIM));
         String authority = mustChangePassword
-                ? PASSWORD_CHANGE_ONLY : "ROLE_" + jwt.getClaimAsString(JwtService.ROLE_CLAIM);
+                ? PASSWORD_CHANGE_ONLY : "ROLE_" + role;
         return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority(authority)));
     }
 

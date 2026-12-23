@@ -114,6 +114,10 @@ Nếu chạy bằng Maven, database phải đang chạy như ở mục 4:
 ./mvnw spring-boot:run "-Dspring-boot.run.arguments=--reset-admin-password"
 ```
 
+### Tạo giao dịch viên
+
+`ADMIN` đã đổi mật khẩu thì tạo được tài khoản `TELLER` bằng `POST /staff`, ở mọi profile. Response có mật khẩu tạm, hiện một lần, hạn 24 giờ. Khóa người nghỉ việc bằng `PATCH /staff/{id}`. Chi tiết ở [api-design.md](docs/api-design.md).
+
 ### Gọi thử bằng Postman
 
 1. Trong Postman, bấm **Import** và chọn file `docs/postman/MiniBank.postman_collection.json`.
