@@ -96,6 +96,30 @@ Nếu `minibank-app` đang chạy trong Docker, dừng nó trước (`docker com
 
 Payload của từng API: [docs/api-design.md](docs/api-design.md).
 
+### Quên mật khẩu ADMIN
+
+Chạy lệnh này trên máy đang chạy MiniBank. Hệ thống không cần dừng:
+
+```powershell
+docker compose run --rm minibank-app --reset-admin-password
+```
+
+Mật khẩu tạm hiện **một lần** ở cuối màn hình và có hạn 24 giờ. Đăng nhập bằng mật khẩu đó rồi đổi mật khẩu (`POST /auth/change-password`). Quá hạn thì chạy lại lệnh. Token `ADMIN` đã cấp trước đó còn dùng được tối đa 30 phút.
+
+Nếu image được build từ bản 1.0.0 thì build lại trước: `docker compose up -d --build`. Bản cũ không có lệnh này và sẽ chạy thành một ứng dụng bình thường; nhấn `Ctrl+C` để thoát.
+
+Nếu chạy bằng Maven, database phải đang chạy như ở mục 4:
+
+```powershell
+./mvnw spring-boot:run "-Dspring-boot.run.arguments=--reset-admin-password"
+```
+
+1. Trong Postman, bấm **Import** và chọn file `docs/postman/MiniBank.postman_collection.json`.
+2. Mở tab **Variables** của collection MiniBank, điền `adminPassword` bằng mật khẩu `ADMIN` hiện tại.
+3. Gửi các request lần lượt từ trên xuống. Token, mã khách hàng và mã tài khoản được lưu tự động.
+
+`ADMIN` phải đổi mật khẩu khởi tạo trước (bước 2 ở trên). Không export hay chia sẻ collection khi đã điền mật khẩu.
+
 ## 6. Chạy test
 
 ```powershell
