@@ -7,8 +7,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.jayway.jsonpath.JsonPath;
 import com.kds.minibank.entity.AppUser;
+import com.kds.minibank.entity.UserRole;
 import com.kds.minibank.repository.AppUserRepository;
 import com.kds.minibank.repository.CustomerRepository;
+import com.kds.minibank.service.JwtService;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -36,6 +38,9 @@ class CustomerRegistrationTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    JwtService jwtService;
 
     @Autowired
     CustomerRepository customerRepository;
@@ -118,7 +123,8 @@ class CustomerRegistrationTest {
     }
 
     private MockHttpServletResponse register(String idNumber, String email) throws Exception {
-        return mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content("""
+        return mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + jwtService.issue(1L, UserRole.TELLER, false)).content("""
                 {"fullName":"Nguyen Van A","dateOfBirth":"2000-01-01","idNumber":"%s",
                  "email":"%s","phone":"0900000001"}""".formatted(idNumber, email))).andReturn().getResponse();
     }

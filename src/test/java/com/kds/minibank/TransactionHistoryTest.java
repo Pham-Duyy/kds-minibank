@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.kds.minibank.entity.UserRole;
+import com.kds.minibank.service.JwtService;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -37,6 +39,9 @@ class TransactionHistoryTest {
     MockMvc mockMvc;
 
     @Autowired
+    JwtService jwtService;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     long teller;
@@ -65,7 +70,7 @@ class TransactionHistoryTest {
         long deposit = cash("deposits", "{\"amount\":500,\"description\":\"Nop tien\"}");
         long withdrawal = cash("withdrawals", "{\"amount\":200}");
 
-        mockMvc.perform(get("/accounts/" + account + "/transactions"))
+        mockMvc.perform(get("/accounts/" + account + "/transactions").header("Authorization", token()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(2))
                 .andExpect(jsonPath("$.items[0].transactionId").value(withdrawal))
@@ -79,7 +84,7 @@ class TransactionHistoryTest {
                 .andExpect(jsonPath("$.items[1].balanceAfter").value(500))
                 .andExpect(jsonPath("$.items[1].createdAt").isNotEmpty());
 
-        mockMvc.perform(get("/transactions/" + deposit))
+        mockMvc.perform(get("/transactions/" + deposit).header("Authorization", token()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.transactionId").value(deposit))
                 .andExpect(jsonPath("$.type").value("DEPOSIT"))
@@ -87,7 +92,7 @@ class TransactionHistoryTest {
                 .andExpect(jsonPath("$.from").isEmpty())
                 .andExpect(jsonPath("$.to.accountNumber").value("9000000001"))
                 .andExpect(jsonPath("$.to.balanceAfter").value(500));
-        mockMvc.perform(get("/transactions/" + withdrawal))
+        mockMvc.perform(get("/transactions/" + withdrawal).header("Authorization", token()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("WITHDRAWAL"))
                 .andExpect(jsonPath("$.amount").value(200))
@@ -103,7 +108,7 @@ class TransactionHistoryTest {
         entry(transfer, account, -100, 400, NOON);
         entry(transfer, otherAccount, 100, 700, NOON);
 
-        mockMvc.perform(get("/transactions/" + transfer))
+        mockMvc.perform(get("/transactions/" + transfer).header("Authorization", token()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("TRANSFER"))
                 .andExpect(jsonPath("$.amount").value(100))
@@ -189,20 +194,24 @@ class TransactionHistoryTest {
         deposit(NOON);
 
         assertThat(ids(history(otherAccount, ""))).isEmpty();
-        mockMvc.perform(get("/accounts/" + (otherAccount + 1000) + "/transactions"))
+        mockMvc.perform(get("/accounts/" + (otherAccount + 1000) + "/transactions").header("Authorization", token()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value("ACCOUNT_NOT_FOUND"));
     }
 
     @Test
     void unknownTransaction_returns404() throws Exception {
-        mockMvc.perform(get("/transactions/" + (deposit(NOON) + 1000)))
+        mockMvc.perform(get("/transactions/" + (deposit(NOON) + 1000)).header("Authorization", token()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value("TRANSACTION_NOT_FOUND"));
     }
 
+    private String token() {
+        return "Bearer " + jwtService.issue(teller, UserRole.TELLER, false);
+    }
+
     private String history(long accountId, String query) throws Exception {
-        return mockMvc.perform(get("/accounts/" + accountId + "/transactions" + query))
+        return mockMvc.perform(get("/accounts/" + accountId + "/transactions" + query).header("Authorization", token()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     }
 
@@ -212,7 +221,7 @@ class TransactionHistoryTest {
 
     private long cash(String operation, String body) throws Exception {
         String response = mockMvc.perform(post("/accounts/" + account + "/" + operation)
-                        .header("X-User-Id", teller).header("Idempotency-Key", "api-" + keys++)
+                        .header("Authorization", token()).header("Idempotency-Key", "api-" + keys++)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JsonPath.<Number>read(response, "$.transactionId").longValue();

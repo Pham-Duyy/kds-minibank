@@ -40,11 +40,15 @@ class OpenAccountServiceTest {
     @Mock
     CustomerRepository customerRepository;
 
+    @Mock
+    AccountAccessGuard accessGuard;
+
     AccountService service;
 
     @BeforeEach
     void setUp() {
-        service = new AccountService(accountRepository, customerRepository, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new AccountService(
+                accountRepository, customerRepository, accessGuard, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test

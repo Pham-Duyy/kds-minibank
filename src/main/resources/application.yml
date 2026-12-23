@@ -21,6 +21,9 @@ spring:
       hibernate.jdbc.time_zone: UTC
 
 minibank:
+  jwt:
+    # Bat buoc, it nhat 32 byte; thieu thi ung dung khong khoi dong
+    secret: ${JWT_SECRET:}
   staff:
     admin:
       username: ${MINIBANK_ADMIN_USERNAME:}

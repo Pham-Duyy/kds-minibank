@@ -50,6 +50,9 @@ class TransactionQueryServiceTest {
     @Mock
     AccountTransactionRepository transactionRepository;
 
+    @Mock
+    AccountAccessGuard accessGuard;
+
     @InjectMocks
     TransactionQueryService service;
 

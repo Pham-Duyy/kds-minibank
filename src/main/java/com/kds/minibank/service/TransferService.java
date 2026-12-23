@@ -59,15 +59,15 @@ public class TransferService {
 
     /**
      * Khong ton tai va khong phai cua minh tra cung mot loi, de khong do duoc tai khoan nao ton tai.
-     * Kiem tra truoc khi khoa duoc, vi chu tai khoan khong bao gio thay doi. Nhan vien khong co customerId
-     * nen cung bi tu choi o day; Sprint 4 se chan som hon theo vai tro.
+     * Kiem tra truoc khi khoa duoc, vi chu tai khoan khong bao gio thay doi. Nhan vien da bi
+     * Security Filter chan theo vai tro; neu lot toi day van bi tu choi vi khong co customerId.
      */
     private void requireOwnAccount(long userId, long accountId) {
         Long customerId = appUserRepository.findById(userId).map(AppUser::getCustomerId).orElse(null);
         boolean own = customerId != null && accountRepository.findById(accountId)
                 .filter(account -> account.getCustomerId() == customerId).isPresent();
         if (!own) {
-            throw new BusinessException(ErrorCode.ACCOUNT_ACCESS_DENIED, "Khong co quyen voi tai khoan nay");
+            throw AccountAccessGuard.denied();
         }
     }
 

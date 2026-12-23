@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 2.1 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 2.2 (đặc tả cho bản phát hành 1.0) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -32,6 +32,7 @@
 | 1.9 | 22/12/2026 | Phạm Khương Duy | Chốt Q2 (không có số dư tối thiểu); mã băm tính cả loại giao dịch; lỗi thiếu tiền không ghi số dư. Chi tiết ở mục 12.9 |
 | 2.0 | 22/12/2026 | Phạm Khương Duy | Làm rõ UC-09, UC-10: response, định dạng `month`, số dư nhân viên thấy; thêm mã `TRANSACTION_NOT_FOUND`. Chi tiết ở mục 12.10 |
 | 2.1 | 23/12/2026 | Phạm Khương Duy | Chốt Q1 (hạn mức chung), Q3 (miễn phí chuyển tiền); làm rõ định dạng số tài khoản đích và thông báo lỗi của UC-08. Chi tiết ở mục 12.11 |
+| 2.2 | 23/12/2026 | Phạm Khương Duy | Chốt Q4 (chỉ đăng ký tại quầy), Q5 (khách vẫn xem được tài khoản bị khóa); làm rõ UC-01, khóa ký JWT, thứ tự lỗi 401/403. Chi tiết ở mục 12.12 |
 
 ---
 
@@ -77,7 +78,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.1" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.2" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -134,6 +135,8 @@ MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý kh
 Bảng này là **nguồn duy nhất** về phân quyền. Cột "Tác nhân" ở mục 4, mục 5 và cột "Vai trò" ở mục 8.2 phải khớp với bảng này.
 
 > **Quy ước:** chưa đăng nhập → `401 UNAUTHENTICATED`; đã đăng nhập nhưng không có quyền → `403 ACCESS_DENIED`; còn dùng mật khẩu tạm → `403 PASSWORD_CHANGE_REQUIRED` với mọi API trừ đăng nhập và đổi mật khẩu.
+>
+> Kiểm tra theo thứ tự: `UNAUTHENTICATED` → `PASSWORD_CHANGE_REQUIRED` → `ACCESS_DENIED` (vai trò) → `ACCOUNT_ACCESS_DENIED` (quyền sở hữu). Dừng ở lỗi đầu tiên.
 
 ---
 
@@ -204,7 +207,7 @@ Hệ thống chạy bằng Docker Compose gồm 2 container: `minibank-app` (ứ
 | `dev` | Máy lập trình viên | Profile `dev`, log chi tiết, dữ liệu mẫu |
 | `prod` | Máy chủ triển khai | Profile `prod`, log mức INFO, thông tin nhạy cảm đọc từ biến môi trường |
 
-> **Bảo mật cấu hình:** mật khẩu database và khóa ký JWT **không bao giờ** ghi trong mã nguồn hay đưa lên GitHub; chỉ đọc từ biến môi trường.
+> **Bảo mật cấu hình:** mật khẩu database và khóa ký JWT **không bao giờ** ghi trong mã nguồn hay đưa lên GitHub; chỉ đọc từ biến môi trường. Khóa ký JWT (`JWT_SECRET`) dài ít nhất 32 byte; thiếu hoặc ngắn hơn thì ứng dụng không khởi động.
 
 ---
 
@@ -280,7 +283,7 @@ Mỗi use case gồm: tác nhân, điều kiện trước, luồng chính, ngo�
 
 **Thông báo lỗi:** `ACCOUNT_NOT_ACTIVE` không nói bên nào bị khóa, để người gửi không biết trạng thái tài khoản của người khác. `INSUFFICIENT_BALANCE` không ghi số dư. `DAILY_LIMIT_EXCEEDED` chỉ ghi hạn mức, không ghi số tiền còn được chuyển.
 
-> Trước Sprint 4 chưa có phân quyền theo vai trò: nhân viên gọi UC-08 nhận `403 ACCOUNT_ACCESS_DENIED`, vì không sở hữu tài khoản nào. Từ Sprint 4 trả `403 ACCESS_DENIED` theo mục 2.3.
+Nhân viên gọi UC-08 nhận `403 ACCESS_DENIED` theo mục 2.3.
 
 ### 5.2. UC-07 · Rút tiền
 
@@ -348,13 +351,13 @@ Mọi cặp trạng thái không có trong bảng (kể cả giữ nguyên trạ
 > **Vì sao admin cũng phải khóa bản ghi?** Giả sử admin đọc tài khoản lúc số dư 1.000.000. Cùng lúc, khách chuyển đi 500.000 và commit. Sau đó admin lưu trạng thái `LOCKED`. Mặc định Hibernate ghi lại **mọi cột**, nên số dư bị trả về 1.000.000. Lỗi này gọi là *lost update* (mất cập nhật). Vì vậy mọi thao tác ghi lên `ACCOUNT` đều phải khóa bản ghi trước; cột `version` (`@Version`) là lớp bảo vệ thứ hai.
 
 ### 5.7. UC-09 · Xem lịch sử giao dịch & UC-10 · Xem chi tiết giao dịch
-- **UC-09 · Xem lịch sử giao dịch:** Đọc từ bảng `ACCOUNT_ENTRY` của tài khoản, **mới nhất trước**, sắp xếp theo `id` giảm dần (không theo thời gian, vì hai bút toán của cùng một lần chuyển tiền có cùng `created_at`). Mỗi dòng gồm: `transactionId` (để xem tiếp chi tiết ở UC-10), thời điểm, loại giao dịch, số tiền (+ hoặc −), nội dung, `balanceAfter` của **chính tài khoản này**. Lọc theo tháng (`?month=2026-12`, tính theo giờ `Asia/Ho_Chi_Minh`), phân trang (`?page=0&size=20`, tối đa 100 dòng mỗi trang). Không gửi `month` thì trả toàn bộ lịch sử. `month` phải đúng dạng `YYYY-MM`, sai hoặc rỗng → `400 VALIDATION_ERROR`; tháng không có giao dịch → danh sách rỗng. Nhân viên vẫn xem được lịch sử của tài khoản đang khóa hoặc đã đóng (với `CUSTOMER`: chờ chốt Q5). Tài khoản không tồn tại → `404 ACCOUNT_NOT_FOUND` với nhân viên. `CUSTOMER` chỉ xem được tài khoản của mình; tài khoản của người khác hoặc không tồn tại đều trả `403 ACCOUNT_ACCESS_DENIED` (giống UC-05).
-- **UC-10 · Xem chi tiết giao dịch:** `CUSTOMER` chỉ xem được giao dịch có ít nhất một bút toán thuộc tài khoản của mình, dù là bên gửi hay bên nhận. Response gồm hai phía `from` (`null` khi nạp) và `to` (`null` khi rút), mỗi phía có số tài khoản và số dư sau giao dịch. `TELLER`, `ADMIN` thấy số dư của cả hai phía. `CUSTOMER` chỉ thấy số dư của tài khoản thuộc về mình (cả hai phía nếu cả hai đều là của mình), không bao giờ lộ số dư của người khác. Giao dịch không tồn tại: nhân viên nhận `404 TRANSACTION_NOT_FOUND`; `CUSTOMER` nhận `403 ACCOUNT_ACCESS_DENIED`, giống giao dịch không phải của mình.
-
-> Trước Sprint 4 chưa có vai trò, nên UC-09 và UC-10 tạm coi mọi người gọi là nhân viên.
+- **UC-09 · Xem lịch sử giao dịch:** Đọc từ bảng `ACCOUNT_ENTRY` của tài khoản, **mới nhất trước**, sắp xếp theo `id` giảm dần (không theo thời gian, vì hai bút toán của cùng một lần chuyển tiền có cùng `created_at`). Mỗi dòng gồm: `transactionId` (để xem tiếp chi tiết ở UC-10), thời điểm, loại giao dịch, số tiền (+ hoặc −), nội dung, `balanceAfter` của **chính tài khoản này**. Lọc theo tháng (`?month=2026-12`, tính theo giờ `Asia/Ho_Chi_Minh`), phân trang (`?page=0&size=20`, tối đa 100 dòng mỗi trang). Không gửi `month` thì trả toàn bộ lịch sử. `month` phải đúng dạng `YYYY-MM`, sai hoặc rỗng → `400 VALIDATION_ERROR`; tháng không có giao dịch → danh sách rỗng. Nhân viên vẫn xem được lịch sử của tài khoản đang khóa hoặc đã đóng; `CUSTOMER` cũng vậy với tài khoản của mình (Q5). Tài khoản không tồn tại → `404 ACCOUNT_NOT_FOUND` với nhân viên. `CUSTOMER` chỉ xem được tài khoản của mình; tài khoản của người khác hoặc không tồn tại đều trả `403 ACCOUNT_ACCESS_DENIED` (giống UC-05).
+- **UC-10 · Xem chi tiết giao dịch:** `CUSTOMER` chỉ xem được giao dịch có ít nhất một bút toán thuộc tài khoản của mình, dù là bên gửi hay bên nhận. Response gồm hai phía `from` (`null` khi nạp) và `to` (`null` khi rút), mỗi phía có số tài khoản và số dư sau giao dịch. `TELLER`, `ADMIN` thấy số dư của cả hai phía. `CUSTOMER` chỉ thấy số dư của tài khoản thuộc về mình (cả hai phía nếu cả hai đều là của mình), không bao giờ lộ số dư của người khác: phía bên kia vẫn có số tài khoản nhưng `balanceAfter` là `null`. Giao dịch không tồn tại: nhân viên nhận `404 TRANSACTION_NOT_FOUND`; `CUSTOMER` nhận `403 ACCOUNT_ACCESS_DENIED`, giống giao dịch không phải của mình.
 
 ### 5.8. UC-01 · Đăng nhập
-Người dùng gửi tên đăng nhập và mật khẩu. Đúng thông tin → trả `accessToken` (JWT, hiệu lực 30 phút), vai trò và cờ `mustChangePassword`. Sai thông tin → `401 INVALID_CREDENTIALS`, thông báo chung, **không** nói rõ sai tên đăng nhập hay sai mật khẩu. Mật khẩu tạm quá 24 giờ → `401 TEMP_PASSWORD_EXPIRED`.
+Người dùng gửi tên đăng nhập và mật khẩu. Đúng thông tin → trả `accessToken` (JWT, hiệu lực 30 phút), vai trò và cờ `mustChangePassword`. Sai thông tin → `401 INVALID_CREDENTIALS`, thông báo chung, **không** nói rõ sai tên đăng nhập hay sai mật khẩu. Mật khẩu tạm quá 24 giờ → `401 TEMP_PASSWORD_EXPIRED`; chỉ báo lỗi này khi mật khẩu đúng, nếu không thì vẫn là `INVALID_CREDENTIALS`, để không lộ tài khoản nào tồn tại.
+
+Khách đăng nhập bằng email, không phân biệt chữ hoa, chữ thường. Tên đăng nhập của nhân viên phải gõ đúng như lúc tạo.
 
 Khi `mustChangePassword = true`, token chỉ dùng được cho `POST /auth/change-password`; mọi API khác trả `403 PASSWORD_CHANGE_REQUIRED`. Đổi mật khẩu xong, hệ thống trả **token mới** không còn cờ này; token cũ vẫn chỉ gọi được đổi mật khẩu và tự hết hạn sau tối đa 30 phút.
 
@@ -399,7 +402,7 @@ Nếu thiếu biến môi trường, ứng dụng vẫn khởi động và ghi c
 | **Kết quả thành công** | Trả thông tin và số dư tài khoản, status `200` |
 | **Ngoại lệ** | `CUSTOMER`: tài khoản không tồn tại hoặc không phải của mình → đều trả `403 ACCOUNT_ACCESS_DENIED`, để không dò được tài khoản nào tồn tại (giống bước 4 của UC-08) <br>`TELLER`, `ADMIN`: tài khoản không tồn tại → `404 ACCOUNT_NOT_FOUND` |
 
-> Trước Sprint 4 chưa có vai trò, nên tài khoản không tồn tại tạm thời trả `404` cho mọi người gọi.
+`CUSTOMER` vẫn xem được tài khoản của mình khi đang khóa hoặc đã đóng (Q5).
 
 ### 5.13. UC-03 · Xem, tìm kiếm khách hàng và tài khoản của khách
 
@@ -708,8 +711,8 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | Q1 | Hạn mức 50.000.000 VND/ngày áp dụng chung, hay theo hạng khách hàng? | BR-07, UC-08 | **Đã chốt (23/12/2026):** áp dụng chung cho mọi tài khoản, vì bản 1.0 chưa có hạng khách hàng. Đã đưa vào `BR-07` |
 | Q2 | Có bắt buộc số dư tối thiểu phải giữ lại trong tài khoản không? | BR-03, UC-07, 08 | **Đã chốt (22/12/2026):** không. Được rút tới 0 đồng, khớp với `BR-14`. Đã đưa vào `BR-03` |
 | Q3 | Sau này chuyển tiền nội bộ có thu phí không? Ai chịu phí? | BR-15, UC-08 | **Đã chốt (23/12/2026):** miễn phí ở bản phát hành 1.0, khớp với `BR-15` |
-| Q4 | Khách hàng có được tự đăng ký online, hay chỉ tại quầy? | UC-02 | Chờ chốt |
-| Q5 | Tài khoản bị khóa có cho khách xem số dư, lịch sử không? | UC-05, 09, 11 | Chờ chốt |
+| Q4 | Khách hàng có được tự đăng ký online, hay chỉ tại quầy? | UC-02 | **Đã chốt (23/12/2026):** không tự đăng ký online; chỉ đăng ký tại quầy qua `TELLER`, `ADMIN` (UC-02) |
+| Q5 | Tài khoản bị khóa có cho khách xem số dư, lịch sử không? | UC-05, 09, 10, 11 | **Đã chốt (23/12/2026):** có. Khách vẫn xem được số dư, lịch sử, chi tiết giao dịch của tài khoản `LOCKED`; khóa chỉ chặn giao dịch. Tài khoản `CLOSED` cũng vậy |
 | Q6 | Lịch sử giao dịch cần lưu trữ bao lâu? | Dung lượng database | Chờ chốt |
 | Q7 | Mật khẩu tạm hết hạn hoặc khách quên mật khẩu: ai cấp lại, qua chức năng nào? | UC-01, UC-13 | Đã chốt ở 1.2: UC-14 |
 | Q8 | ADMIN quên mật khẩu thì cấp lại bằng cách nào? | Vận hành | Chờ chốt |
@@ -824,3 +827,16 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 3 | Chưa nói nhân viên gọi UC-08 trước Sprint 4 thì trả gì | `403 ACCOUNT_ACCESS_DENIED` | 5.1 |
 | 4 | Chưa nói số tài khoản đích sai định dạng thì trả gì | `400 VALIDATION_ERROR`; đúng định dạng mà không có mới trả 404 | 5.1 |
 | 5 | Chưa nói thông báo lỗi được ghi gì | Không nói bên nào bị khóa; không ghi số dư, số tiền còn được chuyển | 5.1 |
+
+### 12.12. Phiên bản 2.2 (khi làm UC-01 và phân quyền)
+
+| # | Vấn đề ở bản 2.1 | Đã chốt ở bản 2.2 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Q4 còn mở: khách có tự đăng ký online không | Không, chỉ tại quầy | 11 |
+| 2 | Q5 còn mở: khách có xem được tài khoản bị khóa không | Có, cả tài khoản đã đóng | 5.7, 5.12, 11 |
+| 3 | Chưa nói khi thiếu khóa ký JWT | Ứng dụng không khởi động; khóa ít nhất 32 byte | 3.5 |
+| 4 | Mật khẩu tạm hết hạn nhưng nhập sai mật khẩu thì báo lỗi nào | `INVALID_CREDENTIALS` | 5.8 |
+| 5 | Chưa nói tên đăng nhập có phân biệt chữ hoa, chữ thường không | Khách: không; nhân viên: có | 5.8 |
+| 6 | Vừa còn mật khẩu tạm vừa sai vai trò thì trả lỗi nào | `PASSWORD_CHANGE_REQUIRED` | 2.3 |
+| 7 | Chưa nói ẩn số dư bên kia ở UC-10 bằng cách nào | `balanceAfter` là `null` | 5.7 |
+| 8 | Nhân viên gọi UC-08 tạm nhận `ACCOUNT_ACCESS_DENIED` | `ACCESS_DENIED` theo vai trò | 5.1 |

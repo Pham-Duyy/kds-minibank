@@ -7,8 +7,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.kds.minibank.entity.AccountStatus;
 import com.kds.minibank.entity.TransactionType;
+import com.kds.minibank.entity.UserRole;
 import com.kds.minibank.repository.AccountRepository;
 import com.kds.minibank.service.IdempotentRequest;
+import com.kds.minibank.service.JwtService;
 import com.kds.minibank.service.TransferExecutor;
 import java.time.Clock;
 import java.time.Duration;
@@ -88,6 +90,9 @@ class TransferTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    JwtService jwtService;
 
     @Autowired
     MutableClock clock;
@@ -214,7 +219,7 @@ class TransferTest {
 
         assertError(send(bob, "t1", body(a, B, "100")), 403, "ACCOUNT_ACCESS_DENIED");
         assertError(send(bob, "t2", body(c + 1000, B, "100")), 403, "ACCOUNT_ACCESS_DENIED");
-        assertError(send(teller, "t3", body(a, B, "100")), 403, "ACCOUNT_ACCESS_DENIED");
+        assertError(send(teller, "t3", body(a, B, "100")), 403, "ACCESS_DENIED");
         assertUntouched(500);
     }
 
@@ -577,7 +582,8 @@ class TransferTest {
             String body) throws Exception {
         request.contentType(MediaType.APPLICATION_JSON).content(body);
         if (userId != null) {
-            request.header("X-User-Id", userId);
+            UserRole role = userId == teller ? UserRole.TELLER : UserRole.CUSTOMER;
+            request.header("Authorization", "Bearer " + jwtService.issue(userId, role, false));
         }
         if (key != null) {
             request.header("Idempotency-Key", key);
@@ -586,7 +592,8 @@ class TransferTest {
     }
 
     private String read(String url) throws Exception {
-        MockHttpServletResponse response = mockMvc.perform(get(url)).andReturn().getResponse();
+        MockHttpServletResponse response = mockMvc.perform(get(url).header("Authorization",
+                "Bearer " + jwtService.issue(teller, UserRole.TELLER, false))).andReturn().getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
         return response.getContentAsString();
     }

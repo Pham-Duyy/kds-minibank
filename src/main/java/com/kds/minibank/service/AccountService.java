@@ -26,16 +26,21 @@ public class AccountService {
 
     private final AccountRepository accountRepository;
     private final CustomerRepository customerRepository;
+    private final AccountAccessGuard accessGuard;
     private final Clock clock;
 
-    public AccountService(AccountRepository accountRepository, CustomerRepository customerRepository, Clock clock) {
+    public AccountService(AccountRepository accountRepository, CustomerRepository customerRepository,
+            AccountAccessGuard accessGuard, Clock clock) {
         this.accountRepository = accountRepository;
         this.customerRepository = customerRepository;
+        this.accessGuard = accessGuard;
         this.clock = clock;
     }
 
+    /** UC-05. */
     @Transactional(readOnly = true)
     public AccountResponse getAccount(long id) {
+        accessGuard.requireReadable(id);
         return accountRepository.findById(id)
                 .map(AccountResponse::from)
                 .orElseThrow(() -> new AccountNotFoundException(id));

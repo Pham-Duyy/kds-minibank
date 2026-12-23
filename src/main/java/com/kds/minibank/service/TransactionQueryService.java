@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
@@ -25,10 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * UC-09, UC-10. Chua co phan quyen: moi nguoi goi tam duoc coi la nhan vien.
- * Sprint 4 phai kiem tra quyen so huu va giau so du phia ben kia voi CUSTOMER.
- */
+/** UC-09, UC-10. Khach chi xem duoc cua minh va khong bao gio thay so du cua nguoi khac. */
 @Service
 @Transactional(readOnly = true)
 public class TransactionQueryService {
@@ -38,16 +36,19 @@ public class TransactionQueryService {
     private final AccountRepository accountRepository;
     private final AccountEntryRepository entryRepository;
     private final AccountTransactionRepository transactionRepository;
+    private final AccountAccessGuard accessGuard;
 
     public TransactionQueryService(AccountRepository accountRepository, AccountEntryRepository entryRepository,
-            AccountTransactionRepository transactionRepository) {
+            AccountTransactionRepository transactionRepository, AccountAccessGuard accessGuard) {
         this.accountRepository = accountRepository;
         this.entryRepository = entryRepository;
         this.transactionRepository = transactionRepository;
+        this.accessGuard = accessGuard;
     }
 
     /** month = null: toan bo lich su. */
     public PageResponse<TransactionHistoryItemResponse> history(long accountId, YearMonth month, int page, int size) {
+        accessGuard.requireReadable(accountId);
         if (!accountRepository.existsById(accountId)) {
             throw new AccountNotFoundException(accountId);
         }
@@ -60,23 +61,38 @@ public class TransactionQueryService {
     }
 
     public TransactionDetailResponse detail(long transactionId) {
+        Optional<Long> viewer = accessGuard.restrictedToCustomer();
         AccountTransaction transaction = transactionRepository.findById(transactionId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.TRANSACTION_NOT_FOUND,
-                        "Giao dich khong ton tai: " + transactionId));
+                .orElseThrow(() -> viewer.isPresent() ? AccountAccessGuard.denied()
+                        : new BusinessException(ErrorCode.TRANSACTION_NOT_FOUND,
+                                "Giao dich khong ton tai: " + transactionId));
         Map<Long, AccountEntry> entries = entryRepository.findByTransactionId(transactionId).stream()
                 .collect(Collectors.toMap(AccountEntry::getAccountId, Function.identity()));
         Map<Long, Account> accounts = accountRepository.findAllById(entries.keySet()).stream()
                 .collect(Collectors.toMap(Account::getId, Function.identity()));
+        if (viewer.isPresent() && accounts.values().stream().noneMatch(account -> isVisibleTo(viewer, account))) {
+            throw AccountAccessGuard.denied();
+        }
         return new TransactionDetailResponse(transaction.getId(), transaction.getType(), transaction.getAmount(),
                 transaction.getDescription(),
-                side(transaction.getFromAccountId(), accounts, entries),
-                side(transaction.getToAccountId(), accounts, entries),
+                side(transaction.getFromAccountId(), accounts, entries, viewer),
+                side(transaction.getToAccountId(), accounts, entries, viewer),
                 transaction.getCreatedAt());
     }
 
-    private static Side side(Long accountId, Map<Long, Account> accounts, Map<Long, AccountEntry> entries) {
-        return accountId == null ? null
-                : new Side(accounts.get(accountId).getAccountNumber(), entries.get(accountId).getBalanceAfter());
+    private static Side side(Long accountId, Map<Long, Account> accounts, Map<Long, AccountEntry> entries,
+            Optional<Long> viewer) {
+        if (accountId == null) {
+            return null;
+        }
+        Account account = accounts.get(accountId);
+        return new Side(account.getAccountNumber(),
+                isVisibleTo(viewer, account) ? entries.get(accountId).getBalanceAfter() : null);
+    }
+
+    /** viewer rong: nhan vien, thay moi tai khoan. */
+    private static boolean isVisibleTo(Optional<Long> viewer, Account account) {
+        return viewer.isEmpty() || viewer.get() == account.getCustomerId();
     }
 
     /** BR-18: thang bat dau luc 00:00 ngay 1 theo gio Viet Nam. */

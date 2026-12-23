@@ -2,14 +2,14 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v2.1](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v2.2](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
 - Định dạng dữ liệu: JSON (`Content-Type: application/json`), tên field kiểu `camelCase`
 - Xác thực: header `Authorization: Bearer <token>` (trừ `POST /auth/login`)
 - Nạp, rút, chuyển tiền: bắt buộc header `Idempotency-Key` (nên là UUID do client sinh, tối đa 64 ký tự)
-- **Tạm thời tới Sprint 4:** nạp, rút, chuyển tiền xác định người gọi bằng header `X-User-Id` (id trong bảng `app_user`); thiếu hoặc sai trả `401 UNAUTHENTICATED`
+- Mọi API (trừ đăng nhập) còn có thể trả: `UNAUTHENTICATED` (401), `PASSWORD_CHANGE_REQUIRED`, `ACCESS_DENIED` (403). Vai trò của từng API: SRS mục 8.2
 - Số tiền: số nguyên, đơn vị VND (không dùng số thập phân)
 - Thời gian: ISO-8601 có múi giờ, ví dụ `2026-12-18T09:00:00+07:00`
 - `{id}` trong URL là số định danh, ví dụ `/accounts/{id}` → `/accounts/1`
@@ -276,7 +276,7 @@ Response thành công (200), `amount` dương là tiền vào, âm là tiền ra
 }
 ```
 
-Lỗi: `VALIDATION_ERROR`, `ACCOUNT_NOT_FOUND`; từ Sprint 4 thêm `ACCOUNT_ACCESS_DENIED`
+Lỗi: `VALIDATION_ERROR`; nhân viên: `ACCOUNT_NOT_FOUND`; `CUSTOMER`: `ACCOUNT_ACCESS_DENIED`
 
 ### 3.11. Chi tiết giao dịch
 
@@ -296,9 +296,42 @@ Response thành công (200), `amount` luôn dương; `from` là `null` khi nạp
 }
 ```
 
-Từ Sprint 4, `CUSTOMER` không nhận được `balanceAfter` của tài khoản không phải của mình.
+Với `CUSTOMER`, `balanceAfter` của tài khoản không phải của mình là `null`.
 
-Lỗi: `VALIDATION_ERROR`, `TRANSACTION_NOT_FOUND`; từ Sprint 4 thêm `ACCOUNT_ACCESS_DENIED`
+Lỗi: `VALIDATION_ERROR`; nhân viên: `TRANSACTION_NOT_FOUND`; `CUSTOMER`: `ACCOUNT_ACCESS_DENIED`
+
+### 3.12. Đăng nhập
+
+`POST /auth/login` (không cần token; token gửi kèm bị bỏ qua)
+
+Request body:
+
+```json
+{
+  "username": "an@example.com",
+  "password": "<mat khau>"
+}
+```
+
+Response thành công (200):
+
+```json
+{
+  "accessToken": "<JWT>",
+  "role": "CUSTOMER",
+  "mustChangePassword": true
+}
+```
+
+Token có hiệu lực 30 phút. Khi `mustChangePassword` là `true`, token chỉ gọi được `POST /auth/change-password`.
+
+Lỗi: `VALIDATION_ERROR`, `INVALID_CREDENTIALS`, `TEMP_PASSWORD_EXPIRED`
+
+Khóa ký JWT đọc từ biến môi trường `JWT_SECRET`, ít nhất 32 ký tự. Lệnh PowerShell sinh khóa ngẫu nhiên và ghi thẳng vào `.env`, không hiện ra màn hình:
+
+```powershell
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [IO.File]::AppendAllText("$PWD\.env", "`r`nJWT_SECRET=" + [Convert]::ToBase64String($b) + "`r`n")
+```
 
 ## 4. Định dạng lỗi
 
