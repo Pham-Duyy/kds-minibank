@@ -16,6 +16,7 @@ import com.kds.minibank.dto.LoginResponse;
 import com.kds.minibank.entity.AppUser;
 import com.kds.minibank.entity.Customer;
 import com.kds.minibank.entity.UserRole;
+import com.kds.minibank.entity.UserStatus;
 import com.kds.minibank.exception.BusinessException;
 import com.kds.minibank.exception.ErrorCode;
 import com.kds.minibank.repository.AppUserRepository;
@@ -73,6 +74,17 @@ class AuthServiceTest {
         user("admin", AppUser.forStaff("admin", "hash", UserRole.ADMIN));
 
         assertThat(login("admin", "dung")).isEqualTo(new LoginResponse("token", UserRole.ADMIN, true));
+    }
+
+    /** Uu tien hon loi het han; sai mat khau thi khong lo la tai khoan ton tai. */
+    @Test
+    void br20_disabledTeller_isRejectedOnlyWithTheRightPassword() {
+        AppUser teller = AppUser.forTeller("lan", "Lan", "hash", NOW);
+        teller.changeStatus(UserStatus.DISABLED);
+        user("lan", teller);
+
+        assertRejected("lan", "dung", ErrorCode.STAFF_DISABLED);
+        assertRejected("lan", "sai", ErrorCode.INVALID_CREDENTIALS);
     }
 
     @Test

@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 2.8 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
+| **Phiên bản** | 2.9 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -39,6 +39,7 @@
 | 2.6 | 23/12/2026 | Phạm Khương Duy | Làm rõ cách đóng gói, mở cổng, CI và cách đo độ phủ; thêm câu hỏi mở Q9. Chi tiết ở mục 12.16 |
 | 2.7 | 23/12/2026 | Phạm Khương Duy | Chốt Q9 (bản 1.0 không deploy lên máy chủ); ghi rõ ràng buộc `UNIQUE` của `app_user.customer_id`. Chi tiết ở mục 12.17 |
 | 2.8 | 23/12/2026 | Phạm Khương Duy | Chốt Q8: cấp lại mật khẩu `ADMIN` bằng lệnh trên máy chủ. Chi tiết ở mục 12.18 |
+| 2.9 | 23/12/2026 | Phạm Khương Duy | Thêm quản lý nhân viên: UC-15 đến UC-18, `BR-20`. Chi tiết ở mục 12.19 |
 
 ---
 
@@ -122,7 +123,7 @@ MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý kh
 | :--- | :--- | :--- |
 | **CUSTOMER** (Khách hàng) | Người có tài khoản tại MiniBank | Xem tài khoản, lịch sử của chính mình; chuyển tiền từ tài khoản của mình |
 | **TELLER** (Giao dịch viên) | Nhân viên tại quầy | Đăng ký khách hàng, mở tài khoản, nạp và rút tiền cho khách |
-| **ADMIN** (Quản trị viên) | Nhân viên quản lý | Mọi việc của TELLER; thêm khóa, mở khóa, đóng tài khoản; xem toàn bộ dữ liệu |
+| **ADMIN** (Quản trị viên) | Nhân viên quản lý | Mọi việc của TELLER; thêm khóa, mở khóa, đóng tài khoản; quản lý giao dịch viên; xem toàn bộ dữ liệu |
 
 ### 2.3. Bảng phân quyền
 
@@ -137,6 +138,7 @@ MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý kh
 | Khóa, mở khóa, đóng tài khoản | ✗ | ✗ | ✓ |
 | Đổi mật khẩu của chính mình | ✓ | ✓ | ✓ |
 | Cấp lại mật khẩu tạm cho khách | ✗ | ✓ | ✓ |
+| Quản lý giao dịch viên (tạo, xem, khóa, mở khóa, cấp lại mật khẩu) | ✗ | ✗ | ✓ |
 
 Bảng này là **nguồn duy nhất** về phân quyền. Cột "Tác nhân" ở mục 4, mục 5 và cột "Vai trò" ở mục 8.2 phải khớp với bảng này.
 
@@ -244,6 +246,10 @@ Mức ưu tiên: **Must** = bắt buộc trong bản phát hành 1.0; **Should**
 | UC-12 | Đóng tài khoản | ADMIN | Could | `PATCH /accounts/{id}` |
 | UC-13 | Đổi mật khẩu | Tất cả | Must | `POST /auth/change-password` |
 | UC-14 | Cấp lại mật khẩu tạm cho khách | TELLER, ADMIN | Must | `POST /customers/{id}/reset-password` |
+| UC-15 | Tạo giao dịch viên | ADMIN | Sau 1.0 | `POST /staff` |
+| UC-16 | Xem danh sách giao dịch viên | ADMIN | Sau 1.0 | `GET /staff` |
+| UC-17 | Khóa, mở khóa giao dịch viên | ADMIN | Sau 1.0 | `PATCH /staff/{id}` |
+| UC-18 | Cấp lại mật khẩu tạm cho giao dịch viên | ADMIN | Sau 1.0 | `POST /staff/{id}/reset-password` |
 
 ---
 
@@ -372,6 +378,8 @@ Người dùng gửi tên đăng nhập và mật khẩu. Đúng thông tin → 
 
 Khách đăng nhập bằng email, không phân biệt chữ hoa, chữ thường. Tên đăng nhập của nhân viên phải gõ đúng như lúc tạo.
 
+Nhân viên đã bị khóa (UC-17) đăng nhập đúng mật khẩu → `401 STAFF_DISABLED`, ưu tiên hơn `TEMP_PASSWORD_EXPIRED`. Sai mật khẩu vẫn là `INVALID_CREDENTIALS`.
+
 Khi `mustChangePassword = true`, token chỉ dùng được cho `POST /auth/change-password`; mọi API khác trả `403 PASSWORD_CHANGE_REQUIRED`. Đổi mật khẩu xong, hệ thống trả **token mới** không còn cờ này; token cũ vẫn chỉ gọi được đổi mật khẩu và tự hết hạn sau tối đa 30 phút.
 
 ### 5.9. UC-13 · Đổi mật khẩu
@@ -386,7 +394,7 @@ Khi `mustChangePassword = true`, token chỉ dùng được cho `POST /auth/chan
 | **Đồng thời** | Khóa bản ghi `APP_USER` trước khi kiểm tra mật khẩu hiện tại, để người biết mật khẩu cũ không ghi đè được mật khẩu tạm vừa cấp lại (UC-14) |
 
 ### 5.10. Tài khoản nhân viên
-Bản phát hành 1.0 không có chức năng tạo nhân viên qua API. Tài khoản nhân viên được tạo **lúc ứng dụng khởi động**:
+`ADMIN` tạo giao dịch viên qua API (mục 5.14, có từ sau bản phát hành 1.0). Các tài khoản sau được tạo **lúc ứng dụng khởi động**:
 - Nếu chưa có `ADMIN` nào, ứng dụng tạo `ADMIN` từ biến môi trường `MINIBANK_ADMIN_USERNAME` và `MINIBANK_ADMIN_PASSWORD`, băm mật khẩu bằng BCrypt.
 - Tài khoản `TELLER` cho môi trường `dev` được tạo cùng cách, từ biến môi trường `MINIBANK_TELLER_USERNAME` và `MINIBANK_TELLER_PASSWORD`.
 - Tài khoản khởi tạo có `must_change_password = true` nhưng `temp_password_expires_at = NULL`, để `ADMIN` không bị khóa ngoài nếu chưa kịp đăng nhập trong 24 giờ sau lần deploy đầu.
@@ -395,14 +403,14 @@ Bản phát hành 1.0 không có chức năng tạo nhân viên qua API. Tài kh
 
 Nếu thiếu biến môi trường, ứng dụng vẫn khởi động và ghi cảnh báo vào log.
 
-Ở môi trường `prod` chỉ có tài khoản `ADMIN` khởi tạo, không có `TELLER`. Điều này không thiếu: `ADMIN` làm được mọi việc của `TELLER` (mục 2.3). Chức năng quản lý nhân viên để ở phiên bản sau.
+Ở môi trường `prod` chỉ có tài khoản `ADMIN` khởi tạo, không có `TELLER`. Điều này không thiếu: `ADMIN` làm được mọi việc của `TELLER` (mục 2.3), và tạo được `TELLER` khi cần (UC-15).
 
 **ADMIN quên mật khẩu** (có từ sau bản phát hành 1.0): người quản trị máy chủ chạy ứng dụng với tham số `--reset-admin-password`. Lệnh này không phải API, vì chưa có cách nào xác minh một `ADMIN` chưa đăng nhập; người vào được máy chủ vốn đã có quyền với database.
 - Sinh mật khẩu tạm ngẫu nhiên, hạn 24 giờ, `must_change_password = true` (`BR-19`). Mật khẩu cũ hết hiệu lực ngay.
 - Mật khẩu tạm in ra màn hình **một lần**, không ghi vào log. Log chỉ ghi `id` của `ADMIN`, mức WARN.
 - Khóa bản ghi `APP_USER` trước khi đổi, như `UC-13`, `UC-14`.
 - Chỉ chạy khi có đúng một `ADMIN`. Không có hoặc có nhiều hơn thì báo lỗi, không đổi và không tạo gì.
-- Lệnh chạy xong thì thoát, không mở cổng HTTP, nên ứng dụng đang phục vụ không phải dừng. Không áp dụng cho `TELLER`.
+- Lệnh chạy xong thì thoát, không mở cổng HTTP, nên ứng dụng đang phục vụ không phải dừng. Không áp dụng cho `TELLER`: dùng UC-18.
 
 ### 5.11. UC-14 · Cấp lại mật khẩu tạm
 
@@ -436,6 +444,22 @@ Nếu thiếu biến môi trường, ứng dụng vẫn khởi động và ghi c
 | **Kết quả thành công** | Trả `200` kèm `items`, `page`, `size`, `totalItems`, `totalPages`; không có kết quả thì `items` rỗng |
 | **Ngoại lệ** | `page`, `size` không hợp lệ hoặc tên dài quá 100 ký tự → `400 VALIDATION_ERROR` <br>Xem tài khoản của khách hàng không tồn tại → `404 CUSTOMER_NOT_FOUND` |
 
+### 5.14. UC-15 đến UC-18 · Quản lý giao dịch viên
+Chỉ `ADMIN` dùng được, và chỉ quản lý vai trò `TELLER`. Mã của `ADMIN`, của khách hàng, hoặc mã không tồn tại đều trả `404 STAFF_NOT_FOUND`.
+
+| Use case | Dữ liệu nhập | Kết quả thành công | Ngoại lệ |
+| :--- | :--- | :--- | :--- |
+| **UC-15 · Tạo** | Tên đăng nhập, họ tên | Tạo `TELLER` ở trạng thái `ACTIVE`; sinh mật khẩu tạm (`BR-19`), hiển thị **một lần**; trả `201` | Tên đã dùng → `409 USERNAME_ALREADY_EXISTS` |
+| **UC-16 · Xem danh sách** | Phân trang | Mọi `TELLER`, kể cả đang bị khóa, sắp xếp theo `id`; trả `200` | |
+| **UC-17 · Khóa, mở khóa** | `status`: `ACTIVE` hoặc `DISABLED` | Đổi trạng thái (`BR-20`); trả `200` | Đang ở đúng trạng thái đó → `409 INVALID_STATUS_TRANSITION` |
+| **UC-18 · Cấp lại mật khẩu** | Mã giao dịch viên | Như UC-14. Không tự mở khóa người đang bị khóa; trả `200` | |
+
+- **Tên đăng nhập:** 3–50 ký tự, gồm chữ thường không dấu, chữ số, `.`, `_`, `-`. Không có `@`, nên không bao giờ trùng email của khách. **Họ tên:** bắt buộc, tối đa 100 ký tự; nhân viên tạo từ biến môi trường có họ tên là `null`.
+- **Không tạo thêm `ADMIN`:** lệnh cấp lại mật khẩu ở mục 5.10 chỉ chạy khi có đúng một `ADMIN`.
+- **Không xóa nhân viên:** giao dịch cũ vẫn phải truy ra người thực hiện. Nghỉ việc thì khóa.
+- **Đồng thời:** UC-17, UC-18 khóa bản ghi `APP_USER` trước khi đổi, như UC-13. Hai yêu cầu tạo cùng tên thì chỉ một yêu cầu thành công.
+- **Dấu vết:** log mức INFO ghi `id` của `ADMIN` và `id` của giao dịch viên bị tác động, không ghi mật khẩu.
+
 ---
 
 ## 6. Quy tắc nghiệp vụ
@@ -464,7 +488,8 @@ Quy tắc là điều hệ thống **luôn phải đúng**. Mỗi quy tắc cầ
 | BR-16 | Mọi thao tác ghi lên `ACCOUNT` (đổi số dư, đổi trạng thái) phải khóa bản ghi trước; khi khóa nhiều tài khoản thì khóa theo `id` tăng dần. Thao tác ghi phụ thuộc vào kết quả đếm thì khóa bản ghi cha trước khi đếm (ví dụ khóa `CUSTOMER` khi mở tài khoản) | UC-04, 06, 07, 08, 11, 12 |
 | BR-17 | Số dư `ACCOUNT.balance` luôn bằng tổng `amount` các bút toán của tài khoản đó; `balance_after` của bút toán có `id` lớn nhất bằng `ACCOUNT.balance` | UC-06, 07, 08 |
 | BR-18 | Thời gian lưu theo UTC; ngày, tháng nghiệp vụ tính theo giờ `Asia/Ho_Chi_Minh` | UC-08, 09 |
-| BR-19 | Mật khẩu tạm có hiệu lực 24 giờ (riêng tài khoản nhân viên khởi tạo không có hạn); còn mật khẩu tạm thì phải đổi trước khi dùng chức năng khác | UC-01, 02, 13, 14 |
+| BR-19 | Mật khẩu tạm có hiệu lực 24 giờ (riêng tài khoản nhân viên khởi tạo không có hạn); còn mật khẩu tạm thì phải đổi trước khi dùng chức năng khác | UC-01, 02, 13, 14, 15, 18 |
+| BR-20 | Giao dịch viên bị khóa không đăng nhập được, và mọi token đã cấp cho người đó mất hiệu lực ngay ở request tiếp theo. Chỉ khóa được `TELLER` | UC-01, 17 |
 
 ---
 
@@ -547,6 +572,8 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `customer_id` | `BIGINT` | FK → CUSTOMER, UNIQUE, NULL được | NULL với nhân viên |
 | `must_change_password` | `BOOLEAN` | NOT NULL | Phải đổi mật khẩu trước khi dùng (BR-19) |
 | `temp_password_expires_at` | `TIMESTAMPTZ` | NULL được | Hạn của mật khẩu tạm; NULL với tài khoản nhân viên khởi tạo |
+| `full_name` | `VARCHAR(100)` | NULL được | Họ tên giao dịch viên; NULL với khách (tên ở bảng `CUSTOMER`) và nhân viên khởi tạo |
+| `status` | `VARCHAR(10)` | NOT NULL, `ACTIVE` / `DISABLED`, mặc định `ACTIVE` | Trạng thái (BR-20); database chỉ cho `DISABLED` khi `role = TELLER` |
 
 #### Bảng `ACCOUNT_STATUS_LOG`
 | Cột | Kiểu | Ràng buộc | Mô tả |
@@ -596,6 +623,10 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `POST` | `/transfers` | CUSTOMER | `201` |
 | `GET` | `/accounts/{id}/transactions?month=&page=&size=` | Tất cả (CUSTOMER: của mình) | `200` |
 | `GET` | `/transactions/{id}` | Tất cả (CUSTOMER: của mình) | `200` |
+| `POST` | `/staff` | ADMIN | `201` |
+| `GET` | `/staff?page=&size=` | ADMIN | `200` |
+| `PATCH` | `/staff/{id}` | ADMIN | `200` |
+| `POST` | `/staff/{id}/reset-password` | ADMIN | `200` |
 
 ### 8.3. Ví dụ: chuyển tiền
 
@@ -651,13 +682,15 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | Thiếu header `Idempotency-Key` |
 | `WRONG_CURRENT_PASSWORD` | 400 | Sai mật khẩu hiện tại khi đổi mật khẩu |
 | `WEAK_PASSWORD` | 400 | Mật khẩu mới không đạt quy tắc |
-| `UNAUTHENTICATED` | 401 | Chưa đăng nhập hoặc token hết hạn |
+| `UNAUTHENTICATED` | 401 | Chưa đăng nhập, token hết hạn, hoặc token của giao dịch viên đã bị khóa (`BR-20`) |
 | `INVALID_CREDENTIALS` | 401 | Sai tên đăng nhập hoặc mật khẩu |
 | `TEMP_PASSWORD_EXPIRED` | 401 | Mật khẩu tạm đã quá 24 giờ |
+| `STAFF_DISABLED` | 401 | Giao dịch viên bị khóa đăng nhập với mật khẩu đúng |
 | `ACCESS_DENIED` | 403 | Vai trò không có quyền dùng chức năng |
 | `PASSWORD_CHANGE_REQUIRED` | 403 | Phải đổi mật khẩu tạm trước |
 | `ACCOUNT_ACCESS_DENIED` | 403 | Không có quyền với tài khoản này; với `CUSTOMER` ở UC-05, UC-09 và UC-08 (tài khoản nguồn), gồm cả tài khoản không tồn tại; ở UC-10, gồm cả giao dịch không tồn tại |
 | `CUSTOMER_NOT_FOUND` | 404 | Khách hàng không tồn tại |
+| `STAFF_NOT_FOUND` | 404 | Giao dịch viên không tồn tại, hoặc mã là của `ADMIN` hay khách hàng |
 | `ACCOUNT_NOT_FOUND` | 404 | Tài khoản không tồn tại (UC-05, UC-09: chỉ trả cho `TELLER`, `ADMIN`) |
 | `TRANSACTION_NOT_FOUND` | 404 | Giao dịch không tồn tại (UC-10, chỉ trả cho `TELLER`, `ADMIN`) |
 | `DESTINATION_ACCOUNT_NOT_FOUND` | 404 | Không có tài khoản đích với số tài khoản đã gửi. Tài khoản nguồn không tồn tại trả 403, không trả 404 |
@@ -665,13 +698,14 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 | `METHOD_NOT_ALLOWED` | 405 | Đường dẫn có tồn tại nhưng không hỗ trợ HTTP method này |
 | `NOT_ACCEPTABLE` | 406 | Server không trả được định dạng mà client yêu cầu qua header `Accept` |
 | `EMAIL_ALREADY_EXISTS` | 409 | Email đã được dùng |
+| `USERNAME_ALREADY_EXISTS` | 409 | Tên đăng nhập của giao dịch viên đã được dùng |
 | `ID_NUMBER_ALREADY_EXISTS` | 409 | Số giấy tờ đã được dùng |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | Cùng key nhưng nội dung request khác lần trước |
 | `ACCOUNT_NOT_ACTIVE` | 409 | Tài khoản đang bị khóa hoặc đã đóng |
 | `INSUFFICIENT_BALANCE` | 409 | Số dư không đủ |
 | `DAILY_LIMIT_EXCEEDED` | 409 | Vượt hạn mức chuyển trong ngày |
 | `ACCOUNT_LIMIT_REACHED` | 409 | Khách đã có đủ 3 tài khoản |
-| `INVALID_STATUS_TRANSITION` | 409 | Chuyển trạng thái tài khoản không hợp lệ |
+| `INVALID_STATUS_TRANSITION` | 409 | Chuyển trạng thái tài khoản hoặc giao dịch viên không hợp lệ |
 | `ACCOUNT_BALANCE_NOT_ZERO` | 409 | Đóng tài khoản khi còn tiền |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Client gửi `Content-Type` mà server không hỗ trợ (không phải `application/json`) |
 | `INTERNAL_ERROR` | 500 | Lỗi không lường trước; chỉ trả thông báo chung, ghi chi tiết vào log |
@@ -691,7 +725,7 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 | Nhật ký | Ghi log mỗi request: thời điểm, người gọi, API, status, thời gian xử lý. Không ghi mật khẩu, token. <br>• Thời điểm: lúc xử lý xong, theo UTC <br>• Người gọi: `userId` trong token; `anonymous` nếu chưa đăng nhập, token không hợp lệ hoặc đang gọi API đăng nhập <br>• API: HTTP method và đường dẫn, không ghi query string (có thể chứa tên khách) <br>• Ghi cả request bị chặn với `401`, `403`; mỗi request một dòng, mức INFO |
 | Kiểm thử | Mỗi quy tắc BR có ít nhất một unit test. Tầng Service đạt tối thiểu 70% độ bao phủ code: đo theo dòng code bằng JaCoCo, tính gộp cả package `service`; thấp hơn thì build lỗi. |
 | Vận hành | Chạy bằng Docker. Có profile `dev` và `prod`. Thông tin nhạy cảm đọc từ biến môi trường. |
-| Hạn chế đã biết | • JWT không thu hồi được: sau khi cấp lại mật khẩu (`UC-14`), token cũ vẫn dùng được thêm tối đa 30 phút. Chấp nhận ở bản phát hành 1.0. Áp dụng cả khi cấp lại mật khẩu `ADMIN` (mục 5.10).<br>• ADMIN quên mật khẩu chỉ cấp lại được trên máy chủ, không qua API (mục 5.10). Bản phát hành 1.0 chưa có lệnh này. |
+| Hạn chế đã biết | • JWT không thu hồi được: sau khi cấp lại mật khẩu (`UC-14`), token cũ vẫn dùng được thêm tối đa 30 phút. Chấp nhận ở bản phát hành 1.0. Áp dụng cả khi cấp lại mật khẩu `ADMIN` (mục 5.10) và giao dịch viên (UC-18); cần chặn ngay thì khóa giao dịch viên (`BR-20`).<br>• ADMIN quên mật khẩu chỉ cấp lại được trên máy chủ, không qua API (mục 5.10). Bản phát hành 1.0 chưa có lệnh này. |
 | Khả năng bảo trì | Tuân thủ kiến trúc phân lớp ở mục 3. Mỗi thay đổi đi qua Pull Request và review. |
 
 ---
@@ -920,3 +954,14 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 2 | Ai đặt mật khẩu mới, có hạn không | Hệ thống sinh ngẫu nhiên, hạn 24 giờ như `BR-19` | 5.10 |
 | 3 | Không có hoặc có nhiều `ADMIN` | Báo lỗi, không đổi và không tạo gì | 5.10 |
 | 4 | Có áp dụng cho `TELLER` không | Không, để cho chức năng quản lý nhân viên | 5.10 |
+
+### 12.19. Phiên bản 2.9 (khi làm quản lý nhân viên)
+
+| # | Vấn đề ở bản 2.8 | Đã chốt ở bản 2.9 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Chưa có cách tạo `TELLER` ở `prod` | UC-15 đến UC-18, chỉ cho `ADMIN` | 2.3, 4, 5.14, 8.2 |
+| 2 | Tạo được vai trò nào | Chỉ `TELLER` | 5.14 |
+| 3 | Khóa người còn token thì sao | Token mất hiệu lực ngay ở request tiếp theo (`BR-20`) | 5.8, 6, 8.4 |
+| 4 | Nhân viên nghỉ việc: xóa hay khóa | Chỉ khóa, để còn truy ra người thực hiện giao dịch | 5.14 |
+| 5 | Tên đăng nhập có thể trùng email của khách | Không cho dùng `@` | 5.14 |
+| 6 | Lưu dấu vết ở đâu | Trong log, không có bảng riêng | 5.14 |

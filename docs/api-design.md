@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v2.8](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v2.9](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -32,6 +32,10 @@ Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 | 12 | Chuyển tiền | UC-08 | POST | /transfers | 201 |
 | 13 | Xem lịch sử giao dịch theo tháng | UC-09 | GET | /accounts/{id}/transactions?month=2026-12&page=0&size=20 | 200 |
 | 14 | Xem chi tiết một giao dịch | UC-10 | GET | /transactions/{id} | 200 |
+| 15 | Tạo giao dịch viên | UC-15 | POST | /staff | 201 |
+| 16 | Xem danh sách giao dịch viên | UC-16 | GET | /staff?page=0&size=20 | 200 |
+| 17 | Khóa, mở khóa giao dịch viên | UC-17 | PATCH | /staff/{id} | 200 |
+| 18 | Cấp lại mật khẩu tạm cho giao dịch viên | UC-18 | POST | /staff/{id}/reset-password | 200 |
 
 ## 3. Chi tiết API
 
@@ -375,6 +379,47 @@ Response thành công (200), mật khẩu tạm chỉ hiện một lần:
 ```
 
 Lỗi: `VALIDATION_ERROR`, `CUSTOMER_NOT_FOUND`
+
+### 3.15. Quản lý giao dịch viên
+
+Chỉ `ADMIN` gọi được. Quy tắc: SRS mục 5.14.
+
+`POST /staff`:
+
+```json
+{
+  "username": "lan.nguyen",
+  "fullName": "Nguyễn Thị Lan"
+}
+```
+
+Response thành công (201), mật khẩu tạm chỉ hiện một lần:
+
+```json
+{
+  "id": 7,
+  "username": "lan.nguyen",
+  "fullName": "Nguyễn Thị Lan",
+  "status": "ACTIVE",
+  "temporaryPassword": "<mat khau tam>",
+  "temporaryPasswordExpiresAt": "2026-12-24T09:00:00+07:00"
+}
+```
+
+`PATCH /staff/{id}`, body `{"status": "DISABLED"}` để khóa, `{"status": "ACTIVE"}` để mở khóa. Response (200); mỗi phần tử trong `items` của `GET /staff` cũng có dạng này. `fullName` là `null` với nhân viên tạo từ biến môi trường:
+
+```json
+{
+  "id": 7,
+  "username": "lan.nguyen",
+  "fullName": "Nguyễn Thị Lan",
+  "status": "DISABLED"
+}
+```
+
+`POST /staff/{id}/reset-password` (không có body): response giống khi cấp lại mật khẩu cho khách.
+
+Lỗi: `VALIDATION_ERROR`, `USERNAME_ALREADY_EXISTS` (tạo), `STAFF_NOT_FOUND`, `INVALID_STATUS_TRANSITION` (khóa, mở khóa)
 
 ## 4. Định dạng lỗi
 

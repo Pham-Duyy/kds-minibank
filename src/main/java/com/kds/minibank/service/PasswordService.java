@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * UC-13, UC-14 va cap lai cho ADMIN. Tat ca khoa ban ghi app_user truoc: neu khong, nguoi biet mat khau cu co the doi mat khau
+ * UC-13, UC-14, UC-18 va cap lai cho ADMIN. Tat ca khoa ban ghi app_user truoc: neu khong, nguoi biet mat khau cu co the doi mat khau
  * cung luc voi viec cap lai va ghi de len mat khau tam vua cap.
  */
 @Service
@@ -77,6 +77,19 @@ public class PasswordService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.CUSTOMER_NOT_FOUND,
                         "Khach hang khong ton tai: " + customerId));
         return issueTemporaryPassword(user);
+    }
+
+    /** UC-18. Khong mo khoa nhan vien dang bi khoa. */
+    @Transactional
+    public ResetPasswordResponse resetStaff(long staffId) {
+        long resetBy = currentUserProvider.currentUserId();
+        AppUser teller = appUserRepository.findByIdForUpdate(staffId)
+                .filter(user -> user.getRole() == UserRole.TELLER)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STAFF_NOT_FOUND,
+                        "Nhan vien khong ton tai: " + staffId));
+        ResetPasswordResponse reset = issueTemporaryPassword(teller);
+        log.info("ADMIN {} cap lai mat khau nhan vien {}", resetBy, staffId);
+        return reset;
     }
 
     /**
