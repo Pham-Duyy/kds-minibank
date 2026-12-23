@@ -44,17 +44,18 @@ class AuthorizationTest {
     private static final Set<UserRole> EVERYONE = Set.of(CUSTOMER, TELLER, ADMIN);
 
     /** Chep tu SRS muc 2.3 va 8.2. Them API moi thi phai khai bao vai tro o day. */
-    private static final Map<String, Set<UserRole>> ALLOWED = Map.of(
-            "POST /customers", STAFF,
-            "GET /customers", STAFF,
-            "GET /customers/{id}/accounts", STAFF,
-            "POST /accounts", STAFF,
-            "GET /accounts/{id}", EVERYONE,
-            "POST /accounts/{id}/deposits", STAFF,
-            "POST /accounts/{id}/withdrawals", STAFF,
-            "POST /transfers", Set.of(CUSTOMER),
-            "GET /accounts/{id}/transactions", EVERYONE,
-            "GET /transactions/{id}", EVERYONE);
+    private static final Map<String, Set<UserRole>> ALLOWED = Map.ofEntries(
+            Map.entry("POST /customers", STAFF),
+            Map.entry("GET /customers", STAFF),
+            Map.entry("GET /customers/{id}/accounts", STAFF),
+            Map.entry("POST /customers/{id}/reset-password", STAFF),
+            Map.entry("POST /accounts", STAFF),
+            Map.entry("GET /accounts/{id}", EVERYONE),
+            Map.entry("POST /accounts/{id}/deposits", STAFF),
+            Map.entry("POST /accounts/{id}/withdrawals", STAFF),
+            Map.entry("POST /transfers", Set.of(CUSTOMER)),
+            Map.entry("GET /accounts/{id}/transactions", EVERYONE),
+            Map.entry("GET /transactions/{id}", EVERYONE));
 
     @Autowired
     MockMvc mockMvc;
@@ -110,6 +111,8 @@ class AuthorizationTest {
             }
         });
         actual.remove("POST /auth/login");
+        // Goi duoc khi con mat khau tam, nen kiem tra rieng o br19_...
+        actual.remove("POST /auth/change-password");
 
         assertThat(actual).isEqualTo(new TreeSet<>(ALLOWED.keySet()));
     }
@@ -148,7 +151,7 @@ class AuthorizationTest {
             assertThat(response.getStatus()).as(endpoint).isEqualTo(403);
         }
         assertError(call("GET /khong-co", token(role, true)), 403, "PASSWORD_CHANGE_REQUIRED");
-        // Khong bi chan o day; ban than API nay thuoc UC-13
+        // UC-13 la API duy nhat khong bi chan
         assertThat(errorCode(call("POST /auth/change-password", token(role, true))))
                 .isNotIn("PASSWORD_CHANGE_REQUIRED", "ACCESS_DENIED", "UNAUTHENTICATED");
     }

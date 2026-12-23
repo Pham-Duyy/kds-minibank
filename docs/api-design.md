@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v2.2](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v2.3](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -332,6 +332,47 @@ Khóa ký JWT đọc từ biến môi trường `JWT_SECRET`, ít nhất 32 ký 
 ```powershell
 $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [IO.File]::AppendAllText("$PWD\.env", "`r`nJWT_SECRET=" + [Convert]::ToBase64String($b) + "`r`n")
 ```
+
+### 3.13. Đổi mật khẩu
+
+`POST /auth/change-password` (gọi được cả khi còn mật khẩu tạm)
+
+Request body:
+
+```json
+{
+  "currentPassword": "<mat khau hien tai>",
+  "newPassword": "<mat khau moi>"
+}
+```
+
+Mật khẩu mới: ít nhất 8 ký tự, có cả chữ và số, tối đa 72 byte, khác mật khẩu hiện tại.
+
+Response thành công (200), dùng token này thay cho token cũ:
+
+```json
+{
+  "accessToken": "<JWT>"
+}
+```
+
+Lỗi: `VALIDATION_ERROR`, `WRONG_CURRENT_PASSWORD`, `TEMP_PASSWORD_EXPIRED`, `WEAK_PASSWORD`
+
+### 3.14. Cấp lại mật khẩu tạm
+
+`POST /customers/{id}/reset-password` (không có body)
+
+Response thành công (200), mật khẩu tạm chỉ hiện một lần:
+
+```json
+{
+  "username": "an@example.com",
+  "temporaryPassword": "<mat khau tam>",
+  "temporaryPasswordExpiresAt": "2026-12-19T09:00:00+07:00"
+}
+```
+
+Lỗi: `VALIDATION_ERROR`, `CUSTOMER_NOT_FOUND`
 
 ## 4. Định dạng lỗi
 

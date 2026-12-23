@@ -1,10 +1,14 @@
 package com.kds.minibank.service;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import org.springframework.stereotype.Component;
 
 @Component
 public class TemporaryPasswordGenerator {
+
+    /** BR-19. */
+    static final Duration TTL = Duration.ofHours(24);
 
     private static final int LENGTH = 12;
 

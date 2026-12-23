@@ -120,7 +120,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static HttpStatus statusOf(ErrorCode code) {
         return switch (code) {
-            case INVALID_AMOUNT, SAME_ACCOUNT_TRANSFER, CUSTOMER_UNDERAGE, IDEMPOTENCY_KEY_REQUIRED -> HttpStatus.BAD_REQUEST;
+            case INVALID_AMOUNT, SAME_ACCOUNT_TRANSFER, CUSTOMER_UNDERAGE, IDEMPOTENCY_KEY_REQUIRED,
+                    WRONG_CURRENT_PASSWORD, WEAK_PASSWORD -> HttpStatus.BAD_REQUEST;
             case UNAUTHENTICATED, INVALID_CREDENTIALS, TEMP_PASSWORD_EXPIRED -> HttpStatus.UNAUTHORIZED;
             case ACCESS_DENIED, PASSWORD_CHANGE_REQUIRED, ACCOUNT_ACCESS_DENIED -> HttpStatus.FORBIDDEN;
             case CUSTOMER_NOT_FOUND, ACCOUNT_NOT_FOUND, TRANSACTION_NOT_FOUND,

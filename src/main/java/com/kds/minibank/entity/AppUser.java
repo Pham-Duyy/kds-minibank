@@ -63,6 +63,25 @@ public class AppUser {
         return new AppUser(username, passwordHash, role, null, true, null);
     }
 
+    /** UC-13: mat khau do chinh nguoi dung dat, khong con han. */
+    public void changePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+        this.mustChangePassword = false;
+        this.tempPasswordExpiresAt = null;
+    }
+
+    /** UC-14: mat khau tam moi, phai doi truoc khi dung chuc nang khac. */
+    public void resetPassword(String tempPasswordHash, Instant expiresAt) {
+        this.passwordHash = tempPasswordHash;
+        this.mustChangePassword = true;
+        this.tempPasswordExpiresAt = expiresAt;
+    }
+
+    /** BR-19. Nhan vien khoi tao khong co han (expiresAt = null). */
+    public boolean isTemporaryPasswordExpired(Instant now) {
+        return mustChangePassword && tempPasswordExpiresAt != null && !now.isBefore(tempPasswordExpiresAt);
+    }
+
     public Long getId() {
         return id;
     }
