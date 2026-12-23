@@ -79,8 +79,8 @@ public class CashExecutor {
         return CashResponse.of(posting.transaction(), posting.entry());
     }
 
-    /** BR-03. Khong ghi so du vao thong bao loi. */
-    private static void requireSufficientBalance(Account account, long amount) {
+    /** BR-03. Dung chung voi TransferExecutor. Khong ghi so du vao thong bao loi. */
+    static void requireSufficientBalance(Account account, long amount) {
         if (account.getBalance() < amount) {
             throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE, "So du khong du");
         }

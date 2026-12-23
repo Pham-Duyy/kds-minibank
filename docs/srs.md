@@ -5,8 +5,8 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 2.0 (đặc tả cho bản phát hành 1.0) |
-| **Ngày** | 22/12/2026 |
+| **Phiên bản** | 2.1 (đặc tả cho bản phát hành 1.0) |
+| **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
 | **Mã nguồn** | `github.com/Pham-Duyy/kds-minibank` |
@@ -31,6 +31,7 @@
 | 1.8 | 22/12/2026 | Phạm Khương Duy | Tra lại idempotency key sau khi khóa; làm rõ định dạng key, số tiền, tài khoản nhân viên khởi tạo. Chi tiết ở mục 12.8 |
 | 1.9 | 22/12/2026 | Phạm Khương Duy | Chốt Q2 (không có số dư tối thiểu); mã băm tính cả loại giao dịch; lỗi thiếu tiền không ghi số dư. Chi tiết ở mục 12.9 |
 | 2.0 | 22/12/2026 | Phạm Khương Duy | Làm rõ UC-09, UC-10: response, định dạng `month`, số dư nhân viên thấy; thêm mã `TRANSACTION_NOT_FOUND`. Chi tiết ở mục 12.10 |
+| 2.1 | 23/12/2026 | Phạm Khương Duy | Chốt Q1 (hạn mức chung), Q3 (miễn phí chuyển tiền); làm rõ định dạng số tài khoản đích và thông báo lỗi của UC-08. Chi tiết ở mục 12.11 |
 
 ---
 
@@ -76,7 +77,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.0" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.1" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -246,7 +247,7 @@ Mỗi use case gồm: tác nhân, điều kiện trước, luồng chính, ngo�
 
 **Luồng chính (8 bước):**
 1. Khách gửi id tài khoản nguồn (tài khoản của mình), **số tài khoản đích** (10 chữ số, vì khách không biết id nội bộ của người khác), số tiền, nội dung; header bắt buộc `Idempotency-Key`.
-2. Hệ thống kiểm tra dữ liệu đầu vào: có header (`400 IDEMPOTENCY_KEY_REQUIRED`), số tiền hợp lệ (`BR-01` → `400 INVALID_AMOUNT`).
+2. Hệ thống kiểm tra dữ liệu đầu vào: có header (`400 IDEMPOTENCY_KEY_REQUIRED`), số tài khoản đích đúng 10 chữ số (`400 VALIDATION_ERROR`), số tiền hợp lệ (`BR-01` → `400 INVALID_AMOUNT`).
 3. Hệ thống tra `Idempotency-Key` của người dùng này (`BR-08`): chưa có → đi tiếp; đã có và cùng nội dung → trả kết quả cũ (`201`); đã có nhưng khác nội dung → báo lỗi (`409 IDEMPOTENCY_KEY_REUSED`).
 4. Hệ thống kiểm tra tài khoản nguồn tồn tại và thuộc về khách. Không tồn tại cũng trả `403 ACCOUNT_ACCESS_DENIED`, để người ngoài không dò được tài khoản nào tồn tại. Bước này đặt trước bước khóa được, vì chủ tài khoản không bao giờ thay đổi.
 5. Hệ thống tìm tài khoản đích theo `toAccountNumber`. Không thấy → `404 DESTINATION_ACCOUNT_NOT_FOUND`. Có id rồi mới so được với tài khoản nguồn: trùng (`id đích == id nguồn`) → `400 SAME_ACCOUNT_TRANSFER` (`BR-04`). Sau đó hệ thống **khóa** hai bản ghi bằng `SELECT ... FOR UPDATE`, theo thứ tự `id` tăng dần (`BR-16`).
@@ -260,6 +261,7 @@ Mỗi use case gồm: tác nhân, điều kiện trước, luồng chính, ngo�
 | :--- | :--- | :--- |
 | 2 | Thiếu header `Idempotency-Key` | `400 IDEMPOTENCY_KEY_REQUIRED` |
 | 2 | Số tiền ≤ 0 hoặc vượt mức tối đa | `400 INVALID_AMOUNT` |
+| 2 | Số tài khoản đích thiếu hoặc không phải 10 chữ số | `400 VALIDATION_ERROR` |
 | 3 | Gửi lại cùng key, cùng nội dung | Không chuyển lần hai; trả kết quả lần đầu, status `201` |
 | 3 | Gửi lại cùng key, khác nội dung | `409 IDEMPOTENCY_KEY_REUSED` |
 | 3 | Lần trước bị lỗi (ví dụ số dư không đủ) | Lần trước không ghi gì, nên xử lý lại từ đầu như yêu cầu mới |
@@ -269,12 +271,16 @@ Mỗi use case gồm: tác nhân, điều kiện trước, luồng chính, ngo�
 | 6 | Một trong hai tài khoản bị khóa hoặc đã đóng | `409 ACCOUNT_NOT_ACTIVE` |
 | 6 | Số dư không đủ | `409 INSUFFICIENT_BALANCE` |
 | 6 | Vượt hạn mức chuyển trong ngày | `409 DAILY_LIMIT_EXCEEDED` |
-| 7 | Hai yêu cầu cùng key đến cùng lúc | Ràng buộc `UNIQUE` chặn yêu cầu thứ hai. Hệ thống bắt lỗi trùng khóa, đọc lại giao dịch của yêu cầu đầu trong **transaction mới** và trả kết quả đó, không trả 500 |
+| 7 | Hai yêu cầu cùng key đến cùng lúc | Ràng buộc `UNIQUE` chặn yêu cầu thứ hai. Hệ thống bắt lỗi trùng khóa, đọc lại giao dịch của yêu cầu đầu trong **transaction mới**: cùng nội dung thì trả kết quả đó, khác nội dung thì `409 IDEMPOTENCY_KEY_REUSED`, không trả 500 |
 | 7 | Lỗi giữa chừng (ví dụ mất kết nối database) | Hoàn tác toàn bộ, không tài khoản nào thay đổi |
 
 > **Vì sao phải khóa TRƯỚC rồi mới kiểm tra?** Nếu kiểm tra trước rồi mới khóa, giữa hai bước đó admin có thể khóa tài khoản, hoặc một giao dịch khác có thể trừ tiền. Giao dịch vẫn chạy tiếp vì nó đã "kiểm tra xong". Lỗi này gọi là *check-then-act*. Khóa trước thì mọi thao tác ghi khác lên hai tài khoản phải chờ, nên điều kiện đã kiểm tra vẫn đúng đến lúc ghi. Khóa theo thứ tự `id` tăng dần để hai giao dịch ngược chiều (`A→B` và `B→A`) không chờ nhau mãi (*deadlock*).
 
 > **Lưu ý khi bắt lỗi trùng khóa:** trong PostgreSQL, khi một câu lệnh lỗi thì cả transaction hiện tại bị hủy, không chạy thêm câu lệnh nào được nữa. Vì vậy việc đọc lại kết quả của yêu cầu đầu phải làm trong một transaction mới.
+
+**Thông báo lỗi:** `ACCOUNT_NOT_ACTIVE` không nói bên nào bị khóa, để người gửi không biết trạng thái tài khoản của người khác. `INSUFFICIENT_BALANCE` không ghi số dư. `DAILY_LIMIT_EXCEEDED` chỉ ghi hạn mức, không ghi số tiền còn được chuyển.
+
+> Trước Sprint 4 chưa có phân quyền theo vai trò: nhân viên gọi UC-08 nhận `403 ACCOUNT_ACCESS_DENIED`, vì không sở hữu tài khoản nào. Từ Sprint 4 trả `403 ACCESS_DENIED` theo mục 2.3.
 
 ### 5.2. UC-07 · Rút tiền
 
@@ -422,7 +428,7 @@ Quy tắc là điều hệ thống **luôn phải đúng**. Mỗi quy tắc cầ
 | BR-04 | Không chuyển tiền cho chính tài khoản nguồn. So sánh theo `id`, sau khi đã tìm ra tài khoản đích từ số tài khoản | UC-08 |
 | BR-05 | Chuyển tiền là "được cả hoặc không có gì": trừ, cộng, ghi giao dịch cùng thành công hoặc cùng hoàn tác | UC-08 |
 | BR-06 | Mọi thay đổi số dư đều tạo 1 giao dịch và bút toán tương ứng. Giao dịch và bút toán không bao giờ bị sửa hay xóa | UC-06, 07, 08 |
-| BR-07 | Tổng tiền chuyển đi từ một tài khoản không quá 50.000.000 VND trong một ngày nghiệp vụ. Chỉ tính giao dịch `type = TRANSFER`; tiền rút tại quầy không tính vào hạn mức | UC-08 |
+| BR-07 | Tổng tiền chuyển đi từ một tài khoản không quá 50.000.000 VND trong một ngày nghiệp vụ, áp dụng chung cho mọi tài khoản. Chỉ tính giao dịch `type = TRANSFER`; tiền rút tại quầy không tính vào hạn mức | UC-08 |
 | BR-08 | Nạp, rút, chuyển tiền bắt buộc có `Idempotency-Key`. Key duy nhất **theo người tạo**. Lưu kèm mã băm tính trên **dữ liệu đã parse** (loại giao dịch, DTO, id tài khoản trên URL), không băm chuỗi body gốc, để thứ tự field hay khoảng trắng khác nhau không làm đổi mã băm. Chỉ yêu cầu **thành công** mới được lưu; yêu cầu lỗi được phép thử lại với cùng key. Phải tra key **lại lần nữa sau khi khóa** tài khoản, trước khi kiểm tra trạng thái và số dư | UC-06, 07, 08 |
 | BR-09 | Email và số giấy tờ tùy thân của khách hàng là duy nhất | UC-02 |
 | BR-10 | Khách hàng phải từ đủ 18 tuổi | UC-02 |
@@ -699,9 +705,9 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 
 | # | Câu hỏi | Ảnh hưởng | Trạng thái |
 | :--- | :--- | :--- | :--- |
-| Q1 | Hạn mức 50.000.000 VND/ngày áp dụng chung, hay theo hạng khách hàng? | BR-07, UC-08 | Chờ chốt |
+| Q1 | Hạn mức 50.000.000 VND/ngày áp dụng chung, hay theo hạng khách hàng? | BR-07, UC-08 | **Đã chốt (23/12/2026):** áp dụng chung cho mọi tài khoản, vì bản 1.0 chưa có hạng khách hàng. Đã đưa vào `BR-07` |
 | Q2 | Có bắt buộc số dư tối thiểu phải giữ lại trong tài khoản không? | BR-03, UC-07, 08 | **Đã chốt (22/12/2026):** không. Được rút tới 0 đồng, khớp với `BR-14`. Đã đưa vào `BR-03` |
-| Q3 | Sau này chuyển tiền nội bộ có thu phí không? Ai chịu phí? | BR-15, UC-08 | Chờ chốt |
+| Q3 | Sau này chuyển tiền nội bộ có thu phí không? Ai chịu phí? | BR-15, UC-08 | **Đã chốt (23/12/2026):** miễn phí ở bản phát hành 1.0, khớp với `BR-15` |
 | Q4 | Khách hàng có được tự đăng ký online, hay chỉ tại quầy? | UC-02 | Chờ chốt |
 | Q5 | Tài khoản bị khóa có cho khách xem số dư, lịch sử không? | UC-05, 09, 11 | Chờ chốt |
 | Q6 | Lịch sử giao dịch cần lưu trữ bao lâu? | Dung lượng database | Chờ chốt |
@@ -808,3 +814,13 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 3 | UC-10 chưa có mẫu response, chưa nói nhân viên thấy số dư nào | Hai phía `from`, `to`; nhân viên thấy cả hai, khách chỉ thấy tài khoản của mình | 5.7 |
 | 4 | Chưa có mã lỗi khi giao dịch không tồn tại | Nhân viên: `404 TRANSACTION_NOT_FOUND`; khách: `403 ACCOUNT_ACCESS_DENIED` | 5.7, 8.4 |
 | 5 | UC-09 chưa nói lỗi khi tài khoản không tồn tại | Giống UC-05 | 5.7, 8.4 |
+
+### 12.11. Phiên bản 2.1 (khi làm UC-08)
+
+| # | Vấn đề ở bản 2.0 | Đã chốt ở bản 2.1 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Q1 còn mở: hạn mức chung hay theo hạng khách | Áp dụng chung cho mọi tài khoản | BR-07, 11 |
+| 2 | Q3 còn mở: chuyển tiền nội bộ có thu phí không | Miễn phí ở bản phát hành 1.0 | BR-15, 11 |
+| 3 | Chưa nói nhân viên gọi UC-08 trước Sprint 4 thì trả gì | `403 ACCOUNT_ACCESS_DENIED` | 5.1 |
+| 4 | Chưa nói số tài khoản đích sai định dạng thì trả gì | `400 VALIDATION_ERROR`; đúng định dạng mà không có mới trả 404 | 5.1 |
+| 5 | Chưa nói thông báo lỗi được ghi gì | Không nói bên nào bị khóa; không ghi số dư, số tiền còn được chuyển | 5.1 |

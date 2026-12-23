@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v2.0](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v2.1](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -63,6 +63,8 @@ Response thành công (201), `balanceAfter` là số dư của tài khoản ngu�
   "createdAt": "2026-12-18T09:00:00+07:00"
 }
 ```
+
+`toAccountNumber` phải đúng 10 chữ số, nếu không trả `VALIDATION_ERROR`. Không trả số dư của bên nhận. Gửi lại cùng key, cùng nội dung thì nhận đúng response lần đầu, không chuyển lần hai.
 
 Lỗi nghiệp vụ: `IDEMPOTENCY_KEY_REQUIRED`, `INVALID_AMOUNT`, `SAME_ACCOUNT_TRANSFER`, `ACCOUNT_ACCESS_DENIED`, `DESTINATION_ACCOUNT_NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `ACCOUNT_NOT_ACTIVE`, `INSUFFICIENT_BALANCE`, `DAILY_LIMIT_EXCEEDED`
 

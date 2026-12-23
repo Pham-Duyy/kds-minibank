@@ -53,8 +53,8 @@ public class CashService {
         }
     }
 
-    /** BR-01. */
-    private static void requireValidAmount(long amount) {
+    /** BR-01. Dung chung voi TransferService. */
+    static void requireValidAmount(long amount) {
         if (amount <= 0 || amount > MAX_AMOUNT) {
             throw new BusinessException(ErrorCode.INVALID_AMOUNT, "So tien phai tu 1 den " + MAX_AMOUNT + " VND");
         }
