@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 2.7 (đặc tả cho bản phát hành 1.0) |
+| **Phiên bản** | 2.8 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -38,6 +38,7 @@
 | 2.5 | 23/12/2026 | Phạm Khương Duy | Làm rõ nhật ký request và mức log của từng môi trường. Chi tiết ở mục 12.15 |
 | 2.6 | 23/12/2026 | Phạm Khương Duy | Làm rõ cách đóng gói, mở cổng, CI và cách đo độ phủ; thêm câu hỏi mở Q9. Chi tiết ở mục 12.16 |
 | 2.7 | 23/12/2026 | Phạm Khương Duy | Chốt Q9 (bản 1.0 không deploy lên máy chủ); ghi rõ ràng buộc `UNIQUE` của `app_user.customer_id`. Chi tiết ở mục 12.17 |
+| 2.8 | 23/12/2026 | Phạm Khương Duy | Chốt Q8: cấp lại mật khẩu `ADMIN` bằng lệnh trên máy chủ. Chi tiết ở mục 12.18 |
 
 ---
 
@@ -83,7 +84,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.7" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.8" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
 
 ### 1.4. Thuật ngữ
 
@@ -396,6 +397,13 @@ Nếu thiếu biến môi trường, ứng dụng vẫn khởi động và ghi c
 
 Ở môi trường `prod` chỉ có tài khoản `ADMIN` khởi tạo, không có `TELLER`. Điều này không thiếu: `ADMIN` làm được mọi việc của `TELLER` (mục 2.3). Chức năng quản lý nhân viên để ở phiên bản sau.
 
+**ADMIN quên mật khẩu** (có từ sau bản phát hành 1.0): người quản trị máy chủ chạy ứng dụng với tham số `--reset-admin-password`. Lệnh này không phải API, vì chưa có cách nào xác minh một `ADMIN` chưa đăng nhập; người vào được máy chủ vốn đã có quyền với database.
+- Sinh mật khẩu tạm ngẫu nhiên, hạn 24 giờ, `must_change_password = true` (`BR-19`). Mật khẩu cũ hết hiệu lực ngay.
+- Mật khẩu tạm in ra màn hình **một lần**, không ghi vào log. Log chỉ ghi `id` của `ADMIN`, mức WARN.
+- Khóa bản ghi `APP_USER` trước khi đổi, như `UC-13`, `UC-14`.
+- Chỉ chạy khi có đúng một `ADMIN`. Không có hoặc có nhiều hơn thì báo lỗi, không đổi và không tạo gì.
+- Lệnh chạy xong thì thoát, không mở cổng HTTP, nên ứng dụng đang phục vụ không phải dừng. Không áp dụng cho `TELLER`.
+
 ### 5.11. UC-14 · Cấp lại mật khẩu tạm
 
 | Thuộc tính | Nội dung |
@@ -683,7 +691,7 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 | Nhật ký | Ghi log mỗi request: thời điểm, người gọi, API, status, thời gian xử lý. Không ghi mật khẩu, token. <br>• Thời điểm: lúc xử lý xong, theo UTC <br>• Người gọi: `userId` trong token; `anonymous` nếu chưa đăng nhập, token không hợp lệ hoặc đang gọi API đăng nhập <br>• API: HTTP method và đường dẫn, không ghi query string (có thể chứa tên khách) <br>• Ghi cả request bị chặn với `401`, `403`; mỗi request một dòng, mức INFO |
 | Kiểm thử | Mỗi quy tắc BR có ít nhất một unit test. Tầng Service đạt tối thiểu 70% độ bao phủ code: đo theo dòng code bằng JaCoCo, tính gộp cả package `service`; thấp hơn thì build lỗi. |
 | Vận hành | Chạy bằng Docker. Có profile `dev` và `prod`. Thông tin nhạy cảm đọc từ biến môi trường. |
-| Hạn chế đã biết | • JWT không thu hồi được: sau khi cấp lại mật khẩu (`UC-14`), token cũ vẫn dùng được thêm tối đa 30 phút. Chấp nhận ở bản phát hành 1.0.<br>• ADMIN quên mật khẩu thì bản phát hành 1.0 không có cách cấp lại qua ứng dụng; phải xử lý trực tiếp trên hệ thống (đặt lại biến môi trường và khởi động lại không đủ, vì ADMIN đã tồn tại). Xem Q8. |
+| Hạn chế đã biết | • JWT không thu hồi được: sau khi cấp lại mật khẩu (`UC-14`), token cũ vẫn dùng được thêm tối đa 30 phút. Chấp nhận ở bản phát hành 1.0. Áp dụng cả khi cấp lại mật khẩu `ADMIN` (mục 5.10).<br>• ADMIN quên mật khẩu chỉ cấp lại được trên máy chủ, không qua API (mục 5.10). Bản phát hành 1.0 chưa có lệnh này. |
 | Khả năng bảo trì | Tuân thủ kiến trúc phân lớp ở mục 3. Mỗi thay đổi đi qua Pull Request và review. |
 
 ---
@@ -728,7 +736,7 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | Q5 | Tài khoản bị khóa có cho khách xem số dư, lịch sử không? | UC-05, 09, 10, 11 | **Đã chốt (23/12/2026):** có. Khách vẫn xem được số dư, lịch sử, chi tiết giao dịch của tài khoản `LOCKED`; khóa chỉ chặn giao dịch. Tài khoản `CLOSED` cũng vậy |
 | Q6 | Lịch sử giao dịch cần lưu trữ bao lâu? | Dung lượng database | Chờ chốt |
 | Q7 | Mật khẩu tạm hết hạn hoặc khách quên mật khẩu: ai cấp lại, qua chức năng nào? | UC-01, UC-13 | Đã chốt ở 1.2: UC-14 |
-| Q8 | ADMIN quên mật khẩu thì cấp lại bằng cách nào? | Vận hành | Chờ chốt |
+| Q8 | ADMIN quên mật khẩu thì cấp lại bằng cách nào? | Vận hành | **Đã chốt (23/12/2026):** bằng lệnh `--reset-admin-password` trên máy chủ, không có API. Đã đưa vào mục 5.10 |
 | Q9 | Deploy lên đâu, và HTTPS đặt ở đâu? | Bước CD (10.1), Sprint 5 | **Đã chốt (23/12/2026):** bản phát hành 1.0 không deploy lên máy chủ, chạy bằng Docker Compose trên máy cá nhân. Vì vậy chưa cần HTTPS |
 
 ---
@@ -903,3 +911,12 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | :---: | :--- | :--- | :--- |
 | 1 | Q9 còn mở: deploy lên đâu | Bản 1.0 không deploy, chạy bằng Docker Compose trên máy cá nhân | 3.5, 10, 11 |
 | 2 | Sơ đồ ghi mỗi khách có tối đa một tài khoản đăng nhập, nhưng bảng cột `APP_USER` chưa ghi ràng buộc | Ghi rõ `UNIQUE` cho `customer_id`, đúng như database | 7.2 |
+
+### 12.18. Phiên bản 2.8 (khi làm cấp lại mật khẩu ADMIN)
+
+| # | Vấn đề ở bản 2.7 | Đã chốt ở bản 2.8 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Q8 còn mở: ADMIN quên mật khẩu | Lệnh `--reset-admin-password` trên máy chủ, không có API | 5.10, 9, 11 |
+| 2 | Ai đặt mật khẩu mới, có hạn không | Hệ thống sinh ngẫu nhiên, hạn 24 giờ như `BR-19` | 5.10 |
+| 3 | Không có hoặc có nhiều `ADMIN` | Báo lỗi, không đổi và không tạo gì | 5.10 |
+| 4 | Có áp dụng cho `TELLER` không | Không, để cho chức năng quản lý nhân viên | 5.10 |

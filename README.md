@@ -136,6 +136,7 @@ GitHub Actions chạy cùng lệnh này và build thử image cho mỗi Pull Req
 | :--- | :--- |
 | Compose báo `Hay tao file .env` hoặc `Hay dat JWT_SECRET` | Điền biến còn thiếu trong `.env` (mục 2) |
 | Log báo `password authentication failed` | Mật khẩu database chỉ được đặt khi tạo volume lần đầu. Dùng lại mật khẩu cũ, hoặc xóa volume nếu không cần dữ liệu |
+| Quên mật khẩu `ADMIN` | Cấp lại mật khẩu tạm (mục 5) |
 | Log báo `Chua co tai khoan ADMIN` | Điền `MINIBANK_ADMIN_*` rồi chạy lại ứng dụng |
 | Chạy bằng Maven báo không kết nối được `localhost:5432` | Chạy database kèm `docker-compose.dev.yml` (mục 4) |
 | Cổng 8080 đang bị dùng | Dừng ứng dụng đang chạy bằng cách còn lại (Docker hoặc Maven) |

@@ -35,6 +35,9 @@ public class StaffInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        if (environment.containsProperty(AdminPasswordResetRunner.OPTION)) {
+            return; // Lenh cap lai mat khau khong duoc tu tao ADMIN moi
+        }
         createIfMissing(UserRole.ADMIN, properties.admin());
         if (environment.acceptsProfiles(Profiles.of("dev"))) {
             createIfMissing(UserRole.TELLER, properties.teller());
