@@ -1,0 +1,43 @@
+// Thong bao cho nguoi dung theo errorCode (SRS muc 8.4). WebUiTest bao loi neu thieu ma nao.
+const MESSAGES = {
+  INVALID_JSON: 'Dữ liệu gửi đi không hợp lệ. Hãy tải lại trang rồi thử lại.',
+  VALIDATION_ERROR: 'Thông tin chưa đúng định dạng. Hãy kiểm tra lại các ô đã nhập.',
+  INVALID_AMOUNT: 'Số tiền phải lớn hơn 0 và không quá 1.000.000.000 ₫.',
+  SAME_ACCOUNT_TRANSFER: 'Tài khoản nhận phải khác tài khoản chuyển.',
+  CUSTOMER_UNDERAGE: 'Khách hàng chưa đủ 18 tuổi.',
+  IDEMPOTENCY_KEY_REQUIRED: 'Yêu cầu thiếu mã chống gửi trùng. Hãy tải lại trang rồi thử lại.',
+  WRONG_CURRENT_PASSWORD: 'Mật khẩu hiện tại không đúng.',
+  WEAK_PASSWORD: 'Mật khẩu mới cần ít nhất 8 ký tự, có cả chữ và số, và khác mật khẩu hiện tại.',
+  UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+  INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không đúng.',
+  TEMP_PASSWORD_EXPIRED: 'Mật khẩu tạm đã hết hạn. Hãy đến quầy để được cấp lại.',
+  STAFF_DISABLED: 'Tài khoản nhân viên đã bị khóa. Hãy liên hệ quản trị viên.',
+  ACCESS_DENIED: 'Bạn không có quyền dùng chức năng này.',
+  PASSWORD_CHANGE_REQUIRED: 'Bạn cần đổi mật khẩu tạm trước khi tiếp tục.',
+  ACCOUNT_ACCESS_DENIED: 'Không tìm thấy thông tin này trong các tài khoản của bạn.',
+  CUSTOMER_NOT_FOUND: 'Không tìm thấy khách hàng.',
+  STAFF_NOT_FOUND: 'Không tìm thấy giao dịch viên.',
+  ACCOUNT_NOT_FOUND: 'Không tìm thấy tài khoản.',
+  TRANSACTION_NOT_FOUND: 'Không tìm thấy giao dịch.',
+  DESTINATION_ACCOUNT_NOT_FOUND: 'Không có tài khoản MiniBank nào với số này. Hãy kiểm tra lại số tài khoản nhận.',
+  RESOURCE_NOT_FOUND: 'Không tìm thấy nội dung này.',
+  METHOD_NOT_ALLOWED: 'Thao tác này không được hỗ trợ.',
+  NOT_ACCEPTABLE: 'Trình duyệt yêu cầu định dạng mà hệ thống không hỗ trợ.',
+  EMAIL_ALREADY_EXISTS: 'Email này đã được sử dụng.',
+  USERNAME_ALREADY_EXISTS: 'Tên đăng nhập này đã được sử dụng.',
+  ID_NUMBER_ALREADY_EXISTS: 'Số giấy tờ này đã được sử dụng.',
+  IDEMPOTENCY_KEY_REUSED: 'Mã giao dịch này đã dùng cho một lệnh khác. Hãy tạo lệnh chuyển mới.',
+  ACCOUNT_NOT_ACTIVE: 'Tài khoản chuyển hoặc tài khoản nhận đang bị khóa hoặc đã đóng.',
+  INSUFFICIENT_BALANCE: 'Số dư không đủ để thực hiện giao dịch.',
+  DAILY_LIMIT_EXCEEDED: 'Vượt hạn mức chuyển 50.000.000 ₫ mỗi ngày của tài khoản này.',
+  ACCOUNT_LIMIT_REACHED: 'Khách hàng đã có đủ 3 tài khoản chưa đóng.',
+  INVALID_STATUS_TRANSITION: 'Không thể đổi sang trạng thái này. Hãy tải lại để xem trạng thái hiện tại.',
+  ACCOUNT_BALANCE_NOT_ZERO: 'Chỉ đóng được tài khoản có số dư bằng 0.',
+  UNSUPPORTED_MEDIA_TYPE: 'Định dạng dữ liệu gửi đi không được hỗ trợ.',
+  INTERNAL_ERROR: 'Hệ thống đang gặp sự cố. Hãy thử lại sau ít phút.',
+  NETWORK: 'Không kết nối được tới MiniBank. Hãy kiểm tra mạng rồi thử lại.',
+};
+
+export function messageOf(error) {
+  return MESSAGES[error && error.code] || MESSAGES.INTERNAL_ERROR;
+}

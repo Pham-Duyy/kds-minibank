@@ -75,6 +75,14 @@ public class AccountService {
                 PageRequest.of(page, size, Sort.by("id"))), AccountResponse::from);
     }
 
+    /** UC-19: khach lay tu token, nen khong xem duoc cua nguoi khac. Gom ca tai khoan khoa va da dong (Q5). */
+    @Transactional(readOnly = true)
+    public PageResponse<AccountResponse> listMine(int page, int size) {
+        long customerId = accessGuard.restrictedToCustomer().orElseThrow(AccountAccessGuard::denied);
+        return PageResponse.from(accountRepository.findByCustomerId(customerId,
+                PageRequest.of(page, size, Sort.by("id"))), AccountResponse::from);
+    }
+
     private static BusinessException customerNotFound(long customerId) {
         return new BusinessException(ErrorCode.CUSTOMER_NOT_FOUND, "Khach hang khong ton tai: " + customerId);
     }

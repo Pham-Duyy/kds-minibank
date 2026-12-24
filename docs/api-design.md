@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v2.9](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v3.0](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -36,6 +36,7 @@ Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 | 16 | Xem danh sách giao dịch viên | UC-16 | GET | /staff?page=0&size=20 | 200 |
 | 17 | Khóa, mở khóa giao dịch viên | UC-17 | PATCH | /staff/{id} | 200 |
 | 18 | Cấp lại mật khẩu tạm cho giao dịch viên | UC-18 | POST | /staff/{id}/reset-password | 200 |
+| 19 | Xem các tài khoản của tôi | UC-19 | GET | /accounts?page=0&size=20 | 200 |
 
 ## 3. Chi tiết API
 
@@ -421,6 +422,14 @@ Response thành công (201), mật khẩu tạm chỉ hiện một lần:
 
 Lỗi: `VALIDATION_ERROR`, `USERNAME_ALREADY_EXISTS` (tạo), `STAFF_NOT_FOUND`, `INVALID_STATUS_TRANSITION` (khóa, mở khóa)
 
+### 3.16. Xem các tài khoản của tôi
+
+`GET /accounts?page=0&size=20` – chỉ `CUSTOMER`. Khách lấy từ token, không có tham số chọn khách.
+
+Response thành công (200): cùng khung phân trang với mục 3.8, mỗi phần tử trong `items` có cấu trúc như mục 3.5. Gồm cả tài khoản `LOCKED` và `CLOSED`; khách chưa có tài khoản thì `items` rỗng.
+
+Lỗi: `VALIDATION_ERROR`; nhân viên gọi thì `ACCESS_DENIED`
+
 ## 4. Định dạng lỗi
 
 Bảng mã lỗi đầy đủ: SRS mục 8.4. Mẫu response lỗi:
@@ -449,5 +458,5 @@ Quy tắc: không bao giờ trả stack trace hoặc thông tin bên trong serve
 - Chuyển tiền dùng `toAccountNumber` thay cho `toAccountId`; bỏ mã `SOURCE_ACCOUNT_NOT_FOUND`.
 - Thêm header `Idempotency-Key`, field `balanceAfter`; bỏ field `status` trong response giao dịch.
 - Thêm API đăng nhập, đổi mật khẩu, cấp lại mật khẩu tạm; `PATCH /accounts/{id}` thêm `reason` và `CLOSED`.
-- Bỏ các API không có trong SRS: `GET /customers/{id}`, `DELETE /customers/{id}`, `GET /accounts`, `PUT /accounts/{id}`, `DELETE /accounts/{id}`.
+- Bỏ các API không có trong SRS: `GET /customers/{id}`, `DELETE /customers/{id}`, `GET /accounts` (có lại từ SRS 3.0, chỉ cho khách xem tài khoản của mình), `PUT /accounts/{id}`, `DELETE /accounts/{id}`.
 - `status` trong response lỗi là mã HTTP dạng số, không phải chuỗi `"ERROR"`.
