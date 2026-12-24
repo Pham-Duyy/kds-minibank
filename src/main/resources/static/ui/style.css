@@ -61,7 +61,7 @@ a { color: var(--action); }
 .btn-primary { background: var(--action); border-color: var(--action); color: #fff; }
 .btn-primary:hover { background: var(--action-hover); }
 .btn-quiet { border-color: transparent; background: transparent; color: var(--muted); }
-.btn:disabled { opacity: 0.6; cursor: progress; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 form { display: grid; gap: 16px; }
 .form-error:empty { display: none; }
@@ -92,9 +92,27 @@ input:focus, select:focus { border-color: var(--action); }
 .summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
 .badge { padding: 2px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; }
 .badge-active { color: var(--ok); background: #dcfce7; }
-.badge-locked { color: var(--warn); background: #fef3c7; }
+.badge-locked, .badge-disabled { color: var(--warn); background: #fef3c7; }
 .badge-closed { color: #475569; background: #e2e8f0; }
 .empty { display: grid; gap: 6px; padding: 40px 24px; text-align: center; }
+
+/* Nhan vien */
+.muted { color: var(--muted); overflow-wrap: anywhere; }
+.person { overflow-wrap: anywhere; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.search { flex: 1 1 380px; display: flex; flex-wrap: wrap; align-items: start; gap: 10px; }
+.search .field { flex: 1 1 240px; max-width: 420px; }
+.search .btn { margin-top: 29px; min-height: 46px; }
+.details + .action, .details + .actions, .actions + .hint { margin-top: 16px; }
+.action-error:not(:empty) { margin-top: 10px; }
+
+/* Hop thoai */
+dialog { width: min(460px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+dialog[open] { display: grid; gap: 16px; }
+dialog::backdrop { background: rgb(15 23 42 / 0.5); }
+dialog .actions { justify-content: flex-end; }
+.secret-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 10px; background: var(--soft); }
+.secret { font: 600 1.25rem/1.4 ui-monospace, Consolas, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
 
 /* Lich su */
 .filter { display: flex; align-items: center; gap: 12px; }
@@ -117,6 +135,7 @@ input:focus, select:focus { border-color: var(--action); }
 .detail-type + .detail-amount { margin-top: 0; }
 .detail-amount { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--brand); }
 .details > div { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-top: 1px solid var(--line); }
+.card > .details:first-child > div:first-child, dialog .details > div:first-child { border-top: 0; padding-top: 0; }
 .details dt { color: var(--muted); }
 .details dd { text-align: right; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 

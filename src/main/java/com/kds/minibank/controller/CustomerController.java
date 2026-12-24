@@ -45,6 +45,11 @@ public class CustomerController {
         return customerService.search(name, page, size);
     }
 
+    @GetMapping("/customers/{id}")
+    public CustomerResponse get(@PathVariable long id) {
+        return customerService.get(id);
+    }
+
     @GetMapping("/customers/{id}/accounts")
     public PageResponse<AccountResponse> listAccounts(
             @PathVariable long id,

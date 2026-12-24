@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.kds.minibank.dto.CustomerResponse;
 import com.kds.minibank.dto.RegisterCustomerRequest;
 import com.kds.minibank.dto.RegisterCustomerResponse;
 import com.kds.minibank.entity.AppUser;
@@ -21,6 +22,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,6 +59,23 @@ class CustomerServiceTest {
                     c.getEmail(), c.getPhone(), c.getCreatedAt());
         });
         lenient().when(appUserRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+    }
+
+    @Test
+    void uc03_get_returnsTheCustomer() {
+        Customer customer = new Customer(5L, "Nguyễn Văn A", ADULT, "001200000001", "a@example.com",
+                "0900000001", NOW);
+        when(customerRepository.findById(5L)).thenReturn(Optional.of(customer));
+
+        assertThat(service.get(5L)).isEqualTo(CustomerResponse.from(customer));
+    }
+
+    @Test
+    void uc03_get_unknownCustomer_isNotFound() {
+        when(customerRepository.findById(9L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(9L)).isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.getCode()).isEqualTo(ErrorCode.CUSTOMER_NOT_FOUND));
     }
 
     @Test

@@ -2,7 +2,7 @@
   "info": {
     "name": "MiniBank",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Đủ 19 API của MiniBank, chạy lần lượt từ trên xuống.\n\nTrước khi chạy: mở tab **Variables** của collection, điền `adminPassword` (giá trị `MINIBANK_ADMIN_PASSWORD` trong file `.env`). Token, mã khách hàng, mã tài khoản được lưu tự động sau mỗi request.\n\nKhông chia sẻ hay export collection khi đã điền mật khẩu."
+    "description": "Đủ 20 API của MiniBank, chạy lần lượt từ trên xuống.\n\nTrước khi chạy: mở tab **Variables** của collection, điền `adminPassword` (giá trị `MINIBANK_ADMIN_PASSWORD` trong file `.env`). Token, mã khách hàng, mã tài khoản được lưu tự động sau mỗi request.\n\nKhông chia sẻ hay export collection khi đã điền mật khẩu."
   },
   "item": [
     {
@@ -169,6 +169,45 @@
                   "key": "size",
                   "value": "20"
                 }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Xem một khách hàng (UC-03)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tra ve 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Dung khach vua dang ky', () => pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get('customerId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customers/{{customerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customers",
+                "{{customerId}}"
               ]
             },
             "auth": {

@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 3.0 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
+| **Phiên bản** | 3.1 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -41,6 +41,7 @@
 | 2.8 | 23/12/2026 | Phạm Khương Duy | Chốt Q8: cấp lại mật khẩu `ADMIN` bằng lệnh trên máy chủ. Chi tiết ở mục 12.18 |
 | 2.9 | 23/12/2026 | Phạm Khương Duy | Thêm quản lý nhân viên: UC-15 đến UC-18, `BR-20`. Chi tiết ở mục 12.19 |
 | 3.0 | 24/12/2026 | Phạm Khương Duy | Thêm giao diện web cho khách hàng và UC-19. Chi tiết ở mục 12.20 |
+| 3.1 | 24/12/2026 | Phạm Khương Duy | Thêm giao diện web cho nhân viên và API xem một khách hàng. Chi tiết ở mục 12.21 |
 
 ---
 
@@ -86,7 +87,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.0" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.1" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
 
 ### 1.4. Thuật ngữ
 
@@ -114,7 +115,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 ## 2. Tổng quan hệ thống
 
 ### 2.1. Mô tả
-MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý khách hàng và tài khoản thanh toán, xử lý nạp, rút, chuyển tiền nội bộ, lưu lịch sử giao dịch đầy đủ. Mọi chức năng được cung cấp qua REST API, để bất kỳ ứng dụng nào (web, mobile, công cụ nội bộ) cũng có thể kết nối. Giao diện web cho khách hàng đi kèm ứng dụng cũng gọi đúng các API này.
+MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý khách hàng và tài khoản thanh toán, xử lý nạp, rút, chuyển tiền nội bộ, lưu lịch sử giao dịch đầy đủ. Mọi chức năng được cung cấp qua REST API, để bất kỳ ứng dụng nào (web, mobile, công cụ nội bộ) cũng có thể kết nối. Giao diện web đi kèm ứng dụng cũng gọi đúng các API này.
 
 Điểm cốt lõi của hệ thống là **tính đúng đắn của tiền**: số dư không bao giờ sai, không âm, không bị trừ hai lần, và mọi biến động đều truy vết được.
 
@@ -443,10 +444,11 @@ Nếu thiếu biến môi trường, ứng dụng vẫn khởi động và ghi c
 | :--- | :--- |
 | **Tác nhân** | TELLER, ADMIN |
 | **Tìm khách hàng** | Theo tên: khớp một phần, không phân biệt hoa thường, **có** phân biệt dấu (`nguyen` không khớp `Nguyễn`). Không gửi tên thì trả toàn bộ khách hàng |
+| **Xem một khách hàng** | Theo mã khách hàng; trả thông tin đăng ký, không có thông tin mật khẩu |
 | **Tài khoản của khách** | Gồm cả tài khoản đã đóng, kèm trạng thái |
 | **Phân trang** | Cả hai danh sách: `page` từ 0 (tối đa 1.000.000), `size` mặc định 20, tối đa 100; sắp xếp theo `id` tăng dần |
 | **Kết quả thành công** | Trả `200` kèm `items`, `page`, `size`, `totalItems`, `totalPages`; không có kết quả thì `items` rỗng |
-| **Ngoại lệ** | `page`, `size` không hợp lệ hoặc tên dài quá 100 ký tự → `400 VALIDATION_ERROR` <br>Xem tài khoản của khách hàng không tồn tại → `404 CUSTOMER_NOT_FOUND` |
+| **Ngoại lệ** | `page`, `size` không hợp lệ hoặc tên dài quá 100 ký tự → `400 VALIDATION_ERROR` <br>Xem khách hàng, hoặc tài khoản của khách hàng, không tồn tại → `404 CUSTOMER_NOT_FOUND` |
 
 ### 5.14. UC-15 đến UC-18 · Quản lý giao dịch viên
 Chỉ `ADMIN` dùng được, và chỉ quản lý vai trò `TELLER`. Mã của `ADMIN`, của khách hàng, hoặc mã không tồn tại đều trả `404 STAFF_NOT_FOUND`.
@@ -468,12 +470,24 @@ Chỉ `ADMIN` dùng được, và chỉ quản lý vai trò `TELLER`. Mã của 
 
 **UC-19.** Khách xem danh sách tài khoản của chính mình, phân trang, sắp xếp theo `id`, gồm cả tài khoản đang khóa và đã đóng (Q5). Khách được xác định từ token; không có tham số nào để chọn khách khác. Chưa có tài khoản thì trả danh sách rỗng. Nhân viên gọi thì `403 ACCESS_DENIED`; họ dùng UC-03.
 
-**Giao diện web** mở ở địa chỉ gốc của ứng dụng (`/`), dành cho `CUSTOMER`: đăng nhập, đổi mật khẩu, danh sách tài khoản, lịch sử theo tháng, chi tiết giao dịch, chuyển tiền. Nhân viên đăng nhập được nhưng chưa có màn hình riêng.
+**Giao diện web** mở ở địa chỉ gốc của ứng dụng (`/`). Mọi vai trò có đăng nhập, đổi mật khẩu, lịch sử theo tháng, chi tiết giao dịch; ngoài ra:
+
+| Vai trò | Màn hình |
+| :--- | :--- |
+| `CUSTOMER` | Danh sách tài khoản của mình, chuyển tiền |
+| `TELLER`, `ADMIN` | Tìm, đăng ký khách hàng; chi tiết khách; mở tài khoản; nạp, rút tiền; cấp lại mật khẩu tạm cho khách |
+| Chỉ `ADMIN` | Khóa, mở khóa, đóng tài khoản; quản lý giao dịch viên |
+
+Giao diện chỉ ẩn chức năng không dùng được; quyền luôn do API kiểm tra.
 
 - **Mở không cần đăng nhập:** chỉ các file tĩnh `/`, `/index.html`, `/ui/**`, không chứa dữ liệu. Mọi API vẫn cần token như mục 2.3.
 - **Phiên đăng nhập:** token nằm trong `sessionStorage`, mất khi đóng tab. Hết hạn thì phải đăng nhập lại. Đăng xuất chỉ xóa token ở trình duyệt; máy chủ không thu hồi token (mục 9).
 - **Chuyển tiền:** có bước xác nhận số tài khoản nhận và số tiền. Không hiện tên người nhận, vì API không cung cấp.
-- **Mất kết nối khi chuyển tiền:** giao diện báo chưa rõ kết quả và chặn tạo lệnh mới. Thử lại dùng đúng `Idempotency-Key` cũ nên tiền chỉ bị trừ một lần (`BR-08`). Lệnh còn được giữ khi tải lại trang hoặc khi phải đăng nhập lại.
+- **Nạp, rút tiền:** có bước xác nhận tên khách, số tài khoản và số tiền.
+- **Mật khẩu tạm** (UC-02, UC-14, UC-15, UC-18): hiện một lần trong hộp thoại, chỉ đóng bằng nút xác nhận đã lưu; không lưu ở trình duyệt.
+- **Danh sách khách hàng:** chỉ hiện 4 số cuối CCCD; trang chi tiết hiện đủ.
+- **Mất kết nối khi nạp, rút, chuyển tiền:** giao diện báo chưa rõ kết quả và chặn tạo lệnh mới. Thử lại dùng đúng `Idempotency-Key` cũ nên tiền chỉ được tính một lần (`BR-08`). Lệnh còn được giữ khi tải lại trang hoặc khi phải đăng nhập lại.
+- **Mất kết nối khi đăng ký khách, mở tài khoản, tạo giao dịch viên:** các API này không có `Idempotency-Key`, nên giao diện không tự gửi lại mà hướng dẫn kiểm tra danh sách trước.
 - **Chống chèn mã:** dữ liệu luôn hiện dưới dạng chữ; `Content-Security-Policy` chỉ cho chạy script và CSS của chính ứng dụng.
 
 ---
@@ -630,6 +644,7 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `POST` | `/customers` | TELLER, ADMIN | `201` |
 | `POST` | `/customers/{id}/reset-password` | TELLER, ADMIN | `200` |
 | `GET` | `/customers?name=&page=&size=` | TELLER, ADMIN | `200` |
+| `GET` | `/customers/{id}` | TELLER, ADMIN | `200` |
 | `GET` | `/customers/{id}/accounts?page=&size=` | TELLER, ADMIN | `200` |
 | `POST` | `/accounts` | TELLER, ADMIN | `201` |
 | `GET` | `/accounts?page=&size=` | CUSTOMER (của mình) | `200` |
@@ -994,3 +1009,15 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 5 | Mất mạng khi đang chuyển tiền | Thử lại với `Idempotency-Key` cũ | 5.15 |
 | 6 | Có hiện tên người nhận không | Không | 5.15 |
 | 7 | Mục 1.3 còn ghi tài liệu phiên bản "2.8" | Sửa lại cho khớp | 1.3 |
+
+### 12.21. Phiên bản 3.1 (khi làm giao diện web cho nhân viên)
+
+| # | Vấn đề ở bản 3.0 | Đã chốt ở bản 3.1 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Nhân viên chưa có màn hình | Màn hình cho `TELLER` và `ADMIN` | 5.15 |
+| 2 | Không có cách xem một khách hàng theo mã | Thêm `GET /customers/{id}` vào UC-03 | 5.13, 8.2 |
+| 3 | Tìm khách theo số tài khoản, CCCD, số điện thoại | Chưa làm; vẫn chỉ tìm theo tên | 5.13 |
+| 4 | Danh sách khách hiện CCCD thế nào | Chỉ 4 số cuối trên giao diện | 5.15 |
+| 5 | Nạp, rút có bước xác nhận không | Có | 5.15 |
+| 6 | Mất mạng khi gọi API tạo mới không có `Idempotency-Key` | Không tự gửi lại, hướng dẫn kiểm tra | 5.15 |
+| 7 | Hiện mật khẩu tạm thế nào | Hộp thoại một lần, không lưu | 5.15 |

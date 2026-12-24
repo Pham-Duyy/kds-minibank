@@ -84,6 +84,14 @@ public class CustomerService {
         return PageResponse.from(customers, CustomerResponse::from);
     }
 
+    /** UC-03: xem mot khach hang. */
+    @Transactional(readOnly = true)
+    public CustomerResponse get(long id) {
+        return customerRepository.findById(id).map(CustomerResponse::from)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CUSTOMER_NOT_FOUND,
+                        "Khach hang khong ton tai: " + id));
+    }
+
     /** BR-10. */
     private static void requireAdult(LocalDate dateOfBirth, LocalDate today) {
         if (dateOfBirth.isAfter(today.minusYears(MINIMUM_AGE))) {
