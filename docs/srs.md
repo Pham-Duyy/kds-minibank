@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 3.1 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
+| **Phiên bản** | 3.2 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -42,6 +42,7 @@
 | 2.9 | 23/12/2026 | Phạm Khương Duy | Thêm quản lý nhân viên: UC-15 đến UC-18, `BR-20`. Chi tiết ở mục 12.19 |
 | 3.0 | 24/12/2026 | Phạm Khương Duy | Thêm giao diện web cho khách hàng và UC-19. Chi tiết ở mục 12.20 |
 | 3.1 | 24/12/2026 | Phạm Khương Duy | Thêm giao diện web cho nhân viên và API xem một khách hàng. Chi tiết ở mục 12.21 |
+| 3.2 | 24/12/2026 | Phạm Khương Duy | UC-03: tìm khách theo số tài khoản hoặc CCCD. Chi tiết ở mục 12.22 |
 
 ---
 
@@ -87,7 +88,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.1" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.2" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
 
 ### 1.4. Thuật ngữ
 
@@ -238,7 +239,7 @@ Mức ưu tiên: **Must** = bắt buộc trong bản phát hành 1.0; **Should**
 | :--- | :--- | :--- | :--- | :--- |
 | UC-01 | Đăng nhập | Tất cả | Must | `POST /auth/login` |
 | UC-02 | Đăng ký khách hàng | TELLER, ADMIN | Must | `POST /customers` |
-| UC-03 | Xem, tìm kiếm khách hàng và tài khoản của khách | TELLER, ADMIN | Should | `GET /customers`, `GET /customers/{id}/accounts` |
+| UC-03 | Xem, tìm kiếm khách hàng và tài khoản của khách | TELLER, ADMIN | Should | `GET /customers`, `POST /customers/search`, `GET /customers/{id}`, `GET /customers/{id}/accounts` |
 | UC-04 | Mở tài khoản thanh toán | TELLER, ADMIN | Must | `POST /accounts` |
 | UC-05 | Xem thông tin, số dư tài khoản | Tất cả | Must | `GET /accounts/{id}` |
 | UC-06 | Nạp tiền | TELLER, ADMIN | Must | `POST /accounts/{id}/deposits` |
@@ -444,11 +445,12 @@ Nếu thiếu biến môi trường, ứng dụng vẫn khởi động và ghi c
 | :--- | :--- |
 | **Tác nhân** | TELLER, ADMIN |
 | **Tìm khách hàng** | Theo tên: khớp một phần, không phân biệt hoa thường, **có** phân biệt dấu (`nguyen` không khớp `Nguyễn`). Không gửi tên thì trả toàn bộ khách hàng |
+| **Tìm theo số** | Theo số tài khoản (10 chữ số) hoặc CCCD (12 chữ số), gửi **đúng một** trong hai. Khớp chính xác, có 0 hoặc 1 khách; tài khoản đã khóa, đã đóng vẫn tìm được. Số gửi trong body để CCCD không nằm trên URL |
 | **Xem một khách hàng** | Theo mã khách hàng; trả thông tin đăng ký, không có thông tin mật khẩu |
 | **Tài khoản của khách** | Gồm cả tài khoản đã đóng, kèm trạng thái |
 | **Phân trang** | Cả hai danh sách: `page` từ 0 (tối đa 1.000.000), `size` mặc định 20, tối đa 100; sắp xếp theo `id` tăng dần |
 | **Kết quả thành công** | Trả `200` kèm `items`, `page`, `size`, `totalItems`, `totalPages`; không có kết quả thì `items` rỗng |
-| **Ngoại lệ** | `page`, `size` không hợp lệ hoặc tên dài quá 100 ký tự → `400 VALIDATION_ERROR` <br>Xem khách hàng, hoặc tài khoản của khách hàng, không tồn tại → `404 CUSTOMER_NOT_FOUND` |
+| **Ngoại lệ** | `page`, `size` không hợp lệ hoặc tên dài quá 100 ký tự → `400 VALIDATION_ERROR` <br>Tìm theo số: thiếu cả hai, gửi cả hai hoặc sai số chữ số → `400 VALIDATION_ERROR`; thông báo không lặp lại giá trị đã gửi <br>Xem khách hàng, hoặc tài khoản của khách hàng, không tồn tại → `404 CUSTOMER_NOT_FOUND` |
 
 ### 5.14. UC-15 đến UC-18 · Quản lý giao dịch viên
 Chỉ `ADMIN` dùng được, và chỉ quản lý vai trò `TELLER`. Mã của `ADMIN`, của khách hàng, hoặc mã không tồn tại đều trả `404 STAFF_NOT_FOUND`.
@@ -485,6 +487,7 @@ Giao diện chỉ ẩn chức năng không dùng được; quyền luôn do API 
 - **Chuyển tiền:** có bước xác nhận số tài khoản nhận và số tiền. Không hiện tên người nhận, vì API không cung cấp.
 - **Nạp, rút tiền:** có bước xác nhận tên khách, số tài khoản và số tiền.
 - **Mật khẩu tạm** (UC-02, UC-14, UC-15, UC-18): hiện một lần trong hộp thoại, chỉ đóng bằng nút xác nhận đã lưu; không lưu ở trình duyệt.
+- **Tìm khách hàng:** một ô chung; 10 chữ số là số tài khoản, 12 chữ số là CCCD, còn lại là họ tên. Tìm theo số thì mở thẳng trang của khách; số đã nhập không được lưu lại.
 - **Danh sách khách hàng:** chỉ hiện 4 số cuối CCCD; trang chi tiết hiện đủ.
 - **Mất kết nối khi nạp, rút, chuyển tiền:** giao diện báo chưa rõ kết quả và chặn tạo lệnh mới. Thử lại dùng đúng `Idempotency-Key` cũ nên tiền chỉ được tính một lần (`BR-08`). Lệnh còn được giữ khi tải lại trang hoặc khi phải đăng nhập lại.
 - **Mất kết nối khi đăng ký khách, mở tài khoản, tạo giao dịch viên:** các API này không có `Idempotency-Key`, nên giao diện không tự gửi lại mà hướng dẫn kiểm tra danh sách trước.
@@ -644,6 +647,7 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `POST` | `/customers` | TELLER, ADMIN | `201` |
 | `POST` | `/customers/{id}/reset-password` | TELLER, ADMIN | `200` |
 | `GET` | `/customers?name=&page=&size=` | TELLER, ADMIN | `200` |
+| `POST` | `/customers/search` | TELLER, ADMIN | `200` |
 | `GET` | `/customers/{id}` | TELLER, ADMIN | `200` |
 | `GET` | `/customers/{id}/accounts?page=&size=` | TELLER, ADMIN | `200` |
 | `POST` | `/accounts` | TELLER, ADMIN | `201` |
@@ -1021,3 +1025,14 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 5 | Nạp, rút có bước xác nhận không | Có | 5.15 |
 | 6 | Mất mạng khi gọi API tạo mới không có `Idempotency-Key` | Không tự gửi lại, hướng dẫn kiểm tra | 5.15 |
 | 7 | Hiện mật khẩu tạm thế nào | Hộp thoại một lần, không lưu | 5.15 |
+
+### 12.22. Phiên bản 3.2 (khi làm tìm khách theo số)
+
+| # | Vấn đề ở bản 3.1 | Đã chốt ở bản 3.2 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Chỉ tìm được khách theo tên | Thêm `POST /customers/search`: theo số tài khoản hoặc CCCD | 5.13, 8.2 |
+| 2 | CCCD là thông tin nhạy cảm | Gửi trong body, không nằm trên URL, log hay thông báo lỗi | 5.13 |
+| 3 | Khớp một phần hay chính xác | Chính xác, để không dò được từ vài chữ số | 5.13 |
+| 4 | Tài khoản đã đóng | Vẫn tìm ra chủ tài khoản | 5.13 |
+| 5 | Tìm theo số điện thoại | Chưa làm: có thể trùng giữa các khách và cũng dài 10 chữ số | 5.13 |
+| 6 | Tìm tên không cần gõ dấu | Chưa làm: vẫn phân biệt dấu | 5.13 |

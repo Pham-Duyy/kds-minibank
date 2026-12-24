@@ -2,7 +2,7 @@
   "info": {
     "name": "MiniBank",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Đủ 20 API của MiniBank, chạy lần lượt từ trên xuống.\n\nTrước khi chạy: mở tab **Variables** của collection, điền `adminPassword` (giá trị `MINIBANK_ADMIN_PASSWORD` trong file `.env`). Token, mã khách hàng, mã tài khoản được lưu tự động sau mỗi request.\n\nKhông chia sẻ hay export collection khi đã điền mật khẩu."
+    "description": "Đủ 21 API của MiniBank, chạy lần lượt từ trên xuống.\n\nTrước khi chạy: mở tab **Variables** của collection, điền `adminPassword` (giá trị `MINIBANK_ADMIN_PASSWORD` trong file `.env`). Token, mã khách hàng, mã tài khoản được lưu tự động sau mỗi request.\n\nKhông chia sẻ hay export collection khi đã điền mật khẩu."
   },
   "item": [
     {
@@ -184,6 +184,54 @@
           }
         },
         {
+          "name": "Tìm khách hàng theo CCCD (UC-03)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tra ve 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Dung mot khach vua dang ky', () => pm.expect(pm.response.json().items.map((i) => String(i.id))).to.eql([String(pm.collectionVariables.get('customerId'))]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customers/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customers",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idNumber\": \"{{idNumber}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Xem một khách hàng (UC-03)",
           "event": [
             {
@@ -234,6 +282,7 @@
                   "if (pm.response.code === 201) {",
                   "    const body = pm.response.json();",
                   "    pm.collectionVariables.set('accountId', body.id);",
+                  "    pm.collectionVariables.set('accountNumber', body.accountNumber);",
                   "}"
                 ]
               }
@@ -254,6 +303,54 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"customerId\": {{customerId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tìm khách hàng theo số tài khoản (UC-03)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tra ve 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Dung mot khach vua dang ky', () => pm.expect(pm.response.json().items.map((i) => String(i.id))).to.eql([String(pm.collectionVariables.get('customerId'))]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customers/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customers",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1572,6 +1669,10 @@
     },
     {
       "key": "accountId",
+      "value": ""
+    },
+    {
+      "key": "accountNumber",
       "value": ""
     },
     {

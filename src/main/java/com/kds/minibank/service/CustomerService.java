@@ -1,6 +1,7 @@
 package com.kds.minibank.service;
 
 import com.kds.minibank.dto.CustomerResponse;
+import com.kds.minibank.dto.CustomerSearchRequest;
 import com.kds.minibank.dto.PageResponse;
 import com.kds.minibank.dto.RegisterCustomerRequest;
 import com.kds.minibank.dto.RegisterCustomerResponse;
@@ -81,6 +82,16 @@ public class CustomerService {
         Page<Customer> customers = name == null || name.isBlank()
                 ? customerRepository.findAll(pageable)
                 : customerRepository.findByFullNameContainingIgnoreCase(name.strip(), pageable);
+        return PageResponse.from(customers, CustomerResponse::from);
+    }
+
+    /** UC-03: tim chinh xac theo so tai khoan (ke ca da dong) hoac so giay to; co 0 hoac 1 khach. */
+    @Transactional(readOnly = true)
+    public PageResponse<CustomerResponse> searchByNumber(CustomerSearchRequest request) {
+        Pageable single = PageRequest.of(0, 1);
+        Page<Customer> customers = request.accountNumber() != null
+                ? customerRepository.findByAccountNumber(request.accountNumber(), single)
+                : customerRepository.findByIdNumber(request.idNumber(), single);
         return PageResponse.from(customers, CustomerResponse::from);
     }
 

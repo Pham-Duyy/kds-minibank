@@ -84,6 +84,8 @@ export const api = {
   order: (path, key, body) => call('POST', path, { body, headers: { 'Idempotency-Key': key } }),
 
   customers: (name, page) => call('GET', `/customers?${new URLSearchParams({ ...(name && { name }), page, size: 20 })}`),
+  /** body: { accountNumber } hoac { idNumber }; gui trong body de CCCD khong nam tren URL. */
+  searchCustomer: (body) => call('POST', '/customers/search', { body }),
   customer: (customerId) => call('GET', `/customers/${id(customerId)}`),
   customerAccounts: (customerId) => allPages(`/customers/${id(customerId)}/accounts`),
   registerCustomer: (body) => call('POST', '/customers', { body }),
