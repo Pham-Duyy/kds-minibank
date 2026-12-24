@@ -102,6 +102,9 @@ input:focus, select:focus { border-color: var(--action); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .search { flex: 1 1 380px; display: flex; flex-wrap: wrap; align-items: start; gap: 10px; }
 .search .field { flex: 1 1 240px; max-width: 420px; }
+.search .form-error { flex: 1 0 100%; }
+.results { display: grid; gap: 20px; }
+.results:empty { display: none; }
 .search .btn { margin-top: 29px; min-height: 46px; }
 .details + .action, .details + .actions, .actions + .hint { margin-top: 16px; }
 .action-error:not(:empty) { margin-top: 10px; }

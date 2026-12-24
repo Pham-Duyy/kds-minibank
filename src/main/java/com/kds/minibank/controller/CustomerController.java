@@ -2,6 +2,7 @@ package com.kds.minibank.controller;
 
 import com.kds.minibank.dto.AccountResponse;
 import com.kds.minibank.dto.CustomerResponse;
+import com.kds.minibank.dto.CustomerSearchRequest;
 import com.kds.minibank.dto.PageResponse;
 import com.kds.minibank.dto.RegisterCustomerRequest;
 import com.kds.minibank.dto.RegisterCustomerResponse;
@@ -43,6 +44,12 @@ public class CustomerController {
             @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.MAX_PAGE) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(PageResponse.MAX_SIZE) int size) {
         return customerService.search(name, page, size);
+    }
+
+    /** POST vi CCCD khong duoc nam tren URL; API nay chi doc. */
+    @PostMapping("/customers/search")
+    public PageResponse<CustomerResponse> searchByNumber(@Valid @RequestBody CustomerSearchRequest request) {
+        return customerService.searchByNumber(request);
     }
 
     @GetMapping("/customers/{id}")

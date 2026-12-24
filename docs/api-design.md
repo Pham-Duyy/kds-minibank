@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v3.1](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v3.2](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -38,6 +38,7 @@ Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 | 18 | Cấp lại mật khẩu tạm cho giao dịch viên | UC-18 | POST | /staff/{id}/reset-password | 200 |
 | 19 | Xem các tài khoản của tôi | UC-19 | GET | /accounts?page=0&size=20 | 200 |
 | 20 | Xem một khách hàng | UC-03 | GET | /customers/{id} | 200 |
+| 21 | Tìm khách hàng theo số tài khoản, CCCD | UC-03 | POST | /customers/search | 200 |
 
 ## 3. Chi tiết API
 
@@ -438,6 +439,27 @@ Lỗi: `VALIDATION_ERROR`; nhân viên gọi thì `ACCESS_DENIED`
 Response thành công (200): cấu trúc như một phần tử trong `items` ở mục 3.8.
 
 Lỗi nghiệp vụ: `CUSTOMER_NOT_FOUND`
+
+### 3.18. Tìm khách hàng theo số tài khoản, CCCD
+
+`POST /customers/search` – `TELLER`, `ADMIN`. Chỉ đọc; dùng `POST` để CCCD không nằm trên URL.
+
+Request, gửi đúng một trong hai trường:
+
+| Trường | Kiểu | Định dạng |
+|---|---|---|
+| accountNumber | string | 10 chữ số, khớp chính xác |
+| idNumber | string | 12 chữ số, khớp chính xác |
+
+```json
+{
+  "accountNumber": "1000000001"
+}
+```
+
+Response thành công (200): cấu trúc như mục 3.8, với `size` là 1. Không tìm thấy thì `items` rỗng.
+
+Lỗi nghiệp vụ: `VALIDATION_ERROR`
 
 ## 4. Định dạng lỗi
 

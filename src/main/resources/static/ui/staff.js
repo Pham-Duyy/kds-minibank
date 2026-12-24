@@ -13,7 +13,7 @@ import { currentScreen, go, load, render, setFlash, show } from './view.js';
 const MAX_OPEN_ACCOUNTS = 3;
 const isAdmin = () => session().role === 'ADMIN';
 
-/** Tu khoa dang tim, giu trong bo nho de ten khach khong nam trong lich su trinh duyet. */
+/** Ten dang tim, giu trong bo nho de ten khach khong nam trong lich su trinh duyet. */
 let search = { username: null, name: '' };
 
 export function staffScreen(path, query) {
@@ -71,22 +71,29 @@ function actionButton(text, run, props = {}) {
 
 // ---------- Khach hang (UC-02, UC-03, UC-04, UC-14) ----------
 
+/** 10 chu so la so tai khoan, 12 chu so la CCCD: tim chinh xac roi mo thang trang cua khach. */
+async function openByNumber(digits) {
+  if (digits.length !== 10 && digits.length !== 12) {
+    throw invalid('Số tài khoản có 10 chữ số, CCCD có 12 chữ số. Hãy kiểm tra lại.');
+  }
+  const mine = currentScreen();
+  const byAccount = digits.length === 10;
+  const result = await api.searchCustomer(byAccount ? { accountNumber: digits } : { idNumber: digits });
+  if (mine !== currentScreen()) return;
+  if (result.items.length === 0) {
+    throw invalid(byAccount ? 'Không có khách nào có số tài khoản này.' : 'Không có khách nào có số CCCD này.');
+  }
+  go(`#/customers/${result.items[0].id}`);
+}
+
 function customersScreen(query) {
   if (search.username !== session().username) search = { username: session().username, name: '' };
   const page = pageOf(query);
   return load('Khách hàng', () => api.customers(search.name, page), (result) => {
     const name = h('input', { id: 'name', type: 'search', maxlength: 100, autocomplete: 'off', value: search.name });
-    show('Khách hàng', uncertainNotice(),
-      h('div', { class: 'toolbar' },
-        h('form', {
-          class: 'search', role: 'search', onsubmit(event) {
-            event.preventDefault();
-            search.name = name.value.trim();
-            go('#/');
-          },
-        }, field('Tìm theo họ tên', name, 'Nhập đúng dấu tiếng Việt, ví dụ “Nguyễn”. Để trống để xem tất cả.'),
-        h('button', { class: 'btn', type: 'submit' }, 'Tìm')),
-        h('a', { class: 'btn btn-primary', href: '#/customers/new' }, 'Đăng ký khách')),
+    const error = h('div', { class: 'form-error' });
+    const button = h('button', { class: 'btn', type: 'submit' }, 'Tìm');
+    const results = h('div', { class: 'results' },
       result.items.length === 0
         ? h('section', { class: 'card empty' }, h('h2', {}, 'Không tìm thấy khách hàng'),
           h('p', {}, search.name ? `Không có khách nào tên chứa “${search.name}”.` : 'Chưa có khách hàng nào.'))
@@ -96,6 +103,34 @@ function customersScreen(query) {
             h('span', { class: 'entry-amount num' }, h('span', {}, `Sinh ${plainDate(c.dateOfBirth)}`),
               h('span', {}, `CCCD ••••${c.idNumber.slice(-4)}`)))))),
       pager(page, result.totalPages, (p) => `#/?page=${p}`));
+    show('Khách hàng', uncertainNotice(),
+      h('div', { class: 'toolbar' },
+        h('form', {
+          class: 'search', role: 'search', async onsubmit(event) {
+            event.preventDefault();
+            if (button.disabled) return;
+            error.replaceChildren();
+            const digits = name.value.replace(/\s/g, '');
+            if (!/^\d+$/.test(digits)) {
+              search.name = name.value.trim();
+              go('#/');
+              return;
+            }
+            // Danh sach cua lan tim ten truoc de bi nham la ket qua cua so vua nhap
+            results.replaceChildren();
+            button.disabled = true;
+            try {
+              await openByNumber(digits);
+            } catch (e) {
+              error.replaceChildren(alertBox(e.text || messageOf(e)));
+            } finally {
+              button.disabled = false;
+            }
+          },
+        }, field('Họ tên, số tài khoản hoặc CCCD', name,
+          'Họ tên phải đúng dấu, ví dụ “Nguyễn”. Để trống để xem tất cả.'), button, error),
+        h('a', { class: 'btn btn-primary', href: '#/customers/new' }, 'Đăng ký khách')),
+      results);
   });
 }
 
@@ -123,7 +158,7 @@ function registerScreen() {
     if (!/^0\d{9}$/.test(body.phone)) throw invalid('Số điện thoại phải có 10 chữ số và bắt đầu bằng 0.');
     if (!/^[^\s@]+@[^\s@]+$/.test(body.email)) throw invalid('Email chưa đúng định dạng.');
     const created = await orExplain(api.registerCustomer(body),
-      'Chưa rõ khách đã được đăng ký hay chưa. Hãy tìm khách theo họ tên trước khi gửi lại; nếu đã có thì cấp lại mật khẩu tạm.');
+      'Chưa rõ khách đã được đăng ký hay chưa. Hãy tìm khách theo CCCD trước khi gửi lại; nếu đã có thì cấp lại mật khẩu tạm.');
     await passwordDialog('Đã đăng ký khách hàng', created);
     if (mine === currentScreen()) go(`#/customers/${created.id}`);
   })), h('a', { class: 'back', href: '#/' }, 'Về danh sách khách hàng'));

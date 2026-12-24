@@ -108,7 +108,7 @@ Mở `http://localhost:8080` bằng trình duyệt. Mỗi vai trò thấy màn h
 
 Khách mới đăng nhập bằng email, giao dịch viên bằng tên đăng nhập, cùng mật khẩu tạm được cấp, rồi đặt mật khẩu của mình.
 
-Mật khẩu tạm chỉ hiện một lần, hãy lưu trước khi đóng hộp thoại. Tìm khách phải gõ đúng dấu tiếng Việt.
+Mật khẩu tạm chỉ hiện một lần, hãy lưu trước khi đóng hộp thoại. Tìm khách bằng số tài khoản, CCCD (nhập đủ chữ số) hoặc họ tên (gõ đúng dấu tiếng Việt).
 
 ### Quên mật khẩu ADMIN
 
