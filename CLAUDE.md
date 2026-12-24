@@ -1,7 +1,7 @@
 # CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
 
 > **Nguồn sự thật duy nhất (Single Source of Truth):**
-> - Nghiệp vụ, Use Case (`UC-01`–`UC-19`), Quy tắc (`BR-01`–`BR-20`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v3.2).
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-19`), Quy tắc (`BR-01`–`BR-20`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v3.3).
 > - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
 > - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
 

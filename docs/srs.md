@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 3.2 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
+| **Phiên bản** | 3.3 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -43,6 +43,7 @@
 | 3.0 | 24/12/2026 | Phạm Khương Duy | Thêm giao diện web cho khách hàng và UC-19. Chi tiết ở mục 12.20 |
 | 3.1 | 24/12/2026 | Phạm Khương Duy | Thêm giao diện web cho nhân viên và API xem một khách hàng. Chi tiết ở mục 12.21 |
 | 3.2 | 24/12/2026 | Phạm Khương Duy | UC-03: tìm khách theo số tài khoản hoặc CCCD. Chi tiết ở mục 12.22 |
+| 3.3 | 24/12/2026 | Phạm Khương Duy | Chốt Q6: lưu lịch sử giao dịch vô thời hạn. Chi tiết ở mục 12.23 |
 
 ---
 
@@ -88,7 +89,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.2" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.3" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
 
 ### 1.4. Thuật ngữ
 
@@ -531,6 +532,8 @@ Quy tắc là điều hệ thống **luôn phải đúng**. Mỗi quy tắc cầ
 ### 7.1. Sơ đồ quan hệ
 Mô hình theo kiểu **sổ cái**: `ACCOUNT_TRANSACTION` ghi một nghiệp vụ (ai làm, loại gì, bao nhiêu); `ACCOUNT_ENTRY` ghi từng biến động số dư của từng tài khoản. Chuyển tiền tạo 2 bút toán (`−amount` cho nguồn, `+amount` cho đích); nạp, rút tạo 1 bút toán. Sao kê đọc từ `ACCOUNT_ENTRY` nên tự nhiên đúng theo từng tài khoản, không lộ số dư của người khác.
 
+Lịch sử giao dịch được **lưu vô thời hạn** (Q6): không xóa `ACCOUNT_TRANSACTION`, `ACCOUNT_ENTRY`, kể cả của tài khoản đã đóng, vì `BR-17` đối chiếu số dư với toàn bộ bút toán.
+
 Quan hệ giữa các bảng:
 - `CUSTOMER` (1) — (0..1) `APP_USER` (`customer_id`, NULL với nhân viên)
 - `CUSTOMER` (1) — (0..n) `ACCOUNT`
@@ -795,7 +798,7 @@ Luồng: `1. Nhận ticket` → `2. Tạo nhánh` → `3. Code + test` → `4. P
 
 ## 11. Câu hỏi còn mở
 
-Những điểm chưa chốt được ghi lại để không ai tự đoán khi code. Khi chốt xong, câu hỏi chuyển thành quy tắc BR.
+Những điểm chưa chốt được ghi lại để không ai tự đoán khi code. Khi chốt xong, câu hỏi chuyển thành quy tắc BR. Đến bản 3.3, mọi câu hỏi dưới đây đã được chốt.
 
 | # | Câu hỏi | Ảnh hưởng | Trạng thái |
 | :--- | :--- | :--- | :--- |
@@ -804,7 +807,7 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | Q3 | Sau này chuyển tiền nội bộ có thu phí không? Ai chịu phí? | BR-15, UC-08 | **Đã chốt (23/12/2026):** miễn phí ở bản phát hành 1.0, khớp với `BR-15` |
 | Q4 | Khách hàng có được tự đăng ký online, hay chỉ tại quầy? | UC-02 | **Đã chốt (23/12/2026):** không tự đăng ký online; chỉ đăng ký tại quầy qua `TELLER`, `ADMIN` (UC-02) |
 | Q5 | Tài khoản bị khóa có cho khách xem số dư, lịch sử không? | UC-05, 09, 10, 11 | **Đã chốt (23/12/2026):** có. Khách vẫn xem được số dư, lịch sử, chi tiết giao dịch của tài khoản `LOCKED`; khóa chỉ chặn giao dịch. Tài khoản `CLOSED` cũng vậy |
-| Q6 | Lịch sử giao dịch cần lưu trữ bao lâu? | Dung lượng database | Chờ chốt |
+| Q6 | Lịch sử giao dịch cần lưu trữ bao lâu? | Dung lượng database | **Đã chốt (24/12/2026):** vô thời hạn trong phạm vi dự án này, để luôn đối chiếu được sổ cái (`BR-17`). Đã đưa vào mục 7 |
 | Q7 | Mật khẩu tạm hết hạn hoặc khách quên mật khẩu: ai cấp lại, qua chức năng nào? | UC-01, UC-13 | Đã chốt ở 1.2: UC-14 |
 | Q8 | ADMIN quên mật khẩu thì cấp lại bằng cách nào? | Vận hành | **Đã chốt (23/12/2026):** bằng lệnh `--reset-admin-password` trên máy chủ, không có API. Đã đưa vào mục 5.10 |
 | Q9 | Deploy lên đâu, và HTTPS đặt ở đâu? | Bước CD (10.1), Sprint 5 | **Đã chốt (23/12/2026):** bản phát hành 1.0 không deploy lên máy chủ, chạy bằng Docker Compose trên máy cá nhân. Vì vậy chưa cần HTTPS |
@@ -1036,3 +1039,9 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 4 | Tài khoản đã đóng | Vẫn tìm ra chủ tài khoản | 5.13 |
 | 5 | Tìm theo số điện thoại | Chưa làm: có thể trùng giữa các khách và cũng dài 10 chữ số | 5.13 |
 | 6 | Tìm tên không cần gõ dấu | Chưa làm: vẫn phân biệt dấu | 5.13 |
+
+### 12.23. Phiên bản 3.3 (chốt Q6)
+
+| # | Vấn đề ở bản 3.2 | Đã chốt ở bản 3.3 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Q6 còn mở: lịch sử giao dịch lưu bao lâu | Vô thời hạn trong phạm vi dự án này, để bảo toàn khả năng đối chiếu sổ cái (`BR-17`) | 7, 11 |
