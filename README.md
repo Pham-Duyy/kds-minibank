@@ -1,6 +1,6 @@
 # MiniBank
 
-Backend REST API cho một ngân hàng thu nhỏ: quản lý khách hàng, tài khoản, nạp, rút, chuyển tiền nội bộ và tra cứu lịch sử giao dịch. Kèm giao diện web cho khách hàng.
+Backend REST API cho một ngân hàng thu nhỏ: quản lý khách hàng, tài khoản, nạp, rút, chuyển tiền nội bộ và tra cứu lịch sử giao dịch. Kèm giao diện web cho khách hàng và nhân viên.
 
 Java 21 · Spring Boot · PostgreSQL 17 · Flyway · Spring Security + JWT · Testcontainers
 
@@ -98,9 +98,17 @@ Payload của từng API: [docs/api-design.md](docs/api-design.md).
 
 ### Giao diện web
 
-Mở `http://localhost:8080` bằng trình duyệt. Khách hàng xem được tài khoản, lịch sử giao dịch và chuyển tiền. Khách mới đăng nhập bằng email và mật khẩu tạm nhận khi đăng ký, rồi đặt mật khẩu của mình.
+Mở `http://localhost:8080` bằng trình duyệt. Mỗi vai trò thấy màn hình của mình:
 
-Phần đăng ký khách, mở tài khoản, nạp và rút tiền chưa có màn hình; nhân viên dùng API hoặc bộ Postman bên dưới.
+| Vai trò | Dùng được |
+| :--- | :--- |
+| Khách hàng | Xem tài khoản, lịch sử giao dịch, chuyển tiền |
+| Giao dịch viên | Tìm và đăng ký khách, mở tài khoản, nạp, rút tiền, cấp lại mật khẩu tạm cho khách |
+| `ADMIN` | Như giao dịch viên, thêm khóa, mở khóa, đóng tài khoản và quản lý giao dịch viên |
+
+Khách mới đăng nhập bằng email, giao dịch viên bằng tên đăng nhập, cùng mật khẩu tạm được cấp, rồi đặt mật khẩu của mình.
+
+Mật khẩu tạm chỉ hiện một lần, hãy lưu trước khi đóng hộp thoại. Tìm khách phải gõ đúng dấu tiếng Việt.
 
 ### Quên mật khẩu ADMIN
 
@@ -122,7 +130,7 @@ Nếu chạy bằng Maven, database phải đang chạy như ở mục 4:
 
 ### Tạo giao dịch viên
 
-`ADMIN` đã đổi mật khẩu thì tạo được tài khoản `TELLER` bằng `POST /staff`, ở mọi profile. Response có mật khẩu tạm, hiện một lần, hạn 24 giờ. Khóa người nghỉ việc bằng `PATCH /staff/{id}`. Chi tiết ở [api-design.md](docs/api-design.md).
+`ADMIN` đã đổi mật khẩu thì tạo được tài khoản `TELLER` trên giao diện web (mục **Giao dịch viên**) hoặc bằng `POST /staff`, ở mọi profile. Response có mật khẩu tạm, hiện một lần, hạn 24 giờ. Khóa người nghỉ việc bằng `PATCH /staff/{id}`. Chi tiết ở [api-design.md](docs/api-design.md).
 
 ### Gọi thử bằng Postman
 

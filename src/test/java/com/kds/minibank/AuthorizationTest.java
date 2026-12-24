@@ -47,6 +47,7 @@ class AuthorizationTest {
     private static final Map<String, Set<UserRole>> ALLOWED = Map.ofEntries(
             Map.entry("POST /customers", STAFF),
             Map.entry("GET /customers", STAFF),
+            Map.entry("GET /customers/{id}", STAFF),
             Map.entry("GET /customers/{id}/accounts", STAFF),
             Map.entry("POST /customers/{id}/reset-password", STAFF),
             Map.entry("POST /accounts", STAFF),

@@ -1,6 +1,6 @@
 // Goi REST API va giu phien dang nhap trong sessionStorage: tai lai trang van con, dong tab thi mat.
 const SESSION = 'minibank.session';
-const PENDING = 'minibank.pendingTransfer';
+const PENDING = 'minibank.pendingOrder';
 const TIMEOUT_MS = 20000;
 
 export class ApiError extends Error {
@@ -29,9 +29,9 @@ function write(key, value) {
 export const session = () => read(SESSION);
 export const saveSession = (value) => write(SESSION, value);
 
-/** Lenh chuyen da gui hoac sap gui: { username, key, body, uncertain }. Giu qua tai lai trang va het phien. */
-export const pendingTransfer = () => read(PENDING);
-export const savePendingTransfer = (value) => write(PENDING, value);
+/** Lenh tien da gui ma chua ro ket qua (xem money-order.js). Giu qua tai lai trang va het phien. */
+export const pendingOrder = () => read(PENDING);
+export const savePendingOrder = (value) => write(PENDING, value);
 
 let onExpired = () => {};
 export const whenSessionExpires = (callback) => { onExpired = callback; };
@@ -61,22 +61,39 @@ async function call(method, path, { body, headers = {} } = {}) {
 
 const id = encodeURIComponent;
 
+async function allPages(path) {
+  const items = [];
+  for (let page = 0, pages = 1; page < pages; page++) {
+    const result = await call('GET', `${path}?page=${page}&size=100`);
+    items.push(...result.items);
+    pages = result.totalPages;
+  }
+  return items;
+}
+
 export const api = {
   login: (username, password) => call('POST', '/auth/login', { body: { username, password } }),
   changePassword: (currentPassword, newPassword) =>
     call('POST', '/auth/change-password', { body: { currentPassword, newPassword } }),
-  async myAccounts() {
-    const items = [];
-    for (let page = 0, pages = 1; page < pages; page++) {
-      const result = await call('GET', `/accounts?page=${page}&size=100`);
-      items.push(...result.items);
-      pages = result.totalPages;
-    }
-    return items;
-  },
+  myAccounts: () => allPages('/accounts'),
   account: (accountId) => call('GET', `/accounts/${id(accountId)}`),
   history: (accountId, month, page) =>
     call('GET', `/accounts/${id(accountId)}/transactions?${new URLSearchParams({ ...(month && { month }), page, size: 20 })}`),
   transaction: (transactionId) => call('GET', `/transactions/${id(transactionId)}`),
-  transfer: (key, body) => call('POST', '/transfers', { body, headers: { 'Idempotency-Key': key } }),
+  /** Nap, rut, chuyen tien. */
+  order: (path, key, body) => call('POST', path, { body, headers: { 'Idempotency-Key': key } }),
+
+  customers: (name, page) => call('GET', `/customers?${new URLSearchParams({ ...(name && { name }), page, size: 20 })}`),
+  customer: (customerId) => call('GET', `/customers/${id(customerId)}`),
+  customerAccounts: (customerId) => allPages(`/customers/${id(customerId)}/accounts`),
+  registerCustomer: (body) => call('POST', '/customers', { body }),
+  resetCustomerPassword: (customerId) => call('POST', `/customers/${id(customerId)}/reset-password`),
+  openAccount: (customerId) => call('POST', '/accounts', { body: { customerId } }),
+  changeAccountStatus: (accountId, status, reason) =>
+    call('PATCH', `/accounts/${id(accountId)}`, { body: { status, reason } }),
+
+  staff: (page) => call('GET', `/staff?page=${page}&size=20`),
+  createStaff: (body) => call('POST', '/staff', { body }),
+  changeStaffStatus: (staffId, status) => call('PATCH', `/staff/${id(staffId)}`, { body: { status } }),
+  resetStaffPassword: (staffId) => call('POST', `/staff/${id(staffId)}/reset-password`),
 };

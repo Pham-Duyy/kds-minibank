@@ -45,6 +45,8 @@ class WebUiTest {
     /** Trinh duyet khong chay module neu sai kieu noi dung, vi co nosniff. */
     @ParameterizedTest
     @ValueSource(strings = {"app.js|text/javascript", "api.js|text/javascript", "messages.js|text/javascript",
+            "dom.js|text/javascript", "view.js|text/javascript", "money-order.js|text/javascript",
+            "history.js|text/javascript", "customer.js|text/javascript", "staff.js|text/javascript",
             "style.css|text/css", "favicon.svg|image/svg+xml"})
     void assetsOpenWithoutLogin(String asset) throws Exception {
         String[] parts = asset.split("\\|");
@@ -104,7 +106,8 @@ class WebUiTest {
     /** Du lieu chi duoc hien bang text node; khong co loi tat nao bien chuoi thanh HTML hay ma. */
     @Test
     void scriptsNeverTurnTextIntoHtml() throws IOException {
-        for (String file : new String[] {"app.js", "api.js", "messages.js"}) {
+        for (String file : new String[] {"app.js", "api.js", "messages.js", "dom.js", "view.js",
+                "money-order.js", "history.js", "customer.js", "staff.js"}) {
             assertThat(Files.readString(STATIC.resolve("ui").resolve(file)))
                     .doesNotContain("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(");
         }
