@@ -44,6 +44,7 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import tools.jackson.databind.json.JsonMapper;
@@ -54,6 +55,14 @@ import tools.jackson.databind.json.JsonMapper;
 public class SecurityConfig {
 
     /** Quyen duy nhat cua token con co doi mat khau: khong co vai tro nao nen moi API khac deu tu choi. */
+    /**
+     * Trinh duyet chi chay script, CSS cua chinh ung dung va chi goi API cung dia chi. Nho vay du lieu
+     * nguoi dung nhap khong the thanh ma lay token trong sessionStorage.
+     */
+    private static final String CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self'; "
+            + "style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; "
+            + "frame-ancestors 'none'";
+
     private static final String PASSWORD_CHANGE_ONLY = "PASSWORD_CHANGE_ONLY";
 
     private final JsonMapper jsonMapper;
@@ -77,12 +86,18 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // Giao dien web: file tinh, khong chua du lieu. Khong dat API duoi /ui
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/ui/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/change-password").authenticated()
                         .requestMatchers("/customers/**").hasAnyRole(staff)
                         .requestMatchers("/staff/**").hasRole(ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, "/accounts").hasRole(CUSTOMER.name())
                         .requestMatchers(HttpMethod.POST, "/accounts", "/accounts/{id}/deposits",
                                 "/accounts/{id}/withdrawals").hasAnyRole(staff)
                         .requestMatchers(HttpMethod.PATCH, "/accounts/{id}").hasRole(ADMIN.name())

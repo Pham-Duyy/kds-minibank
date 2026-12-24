@@ -50,6 +50,7 @@ class AuthorizationTest {
             Map.entry("GET /customers/{id}/accounts", STAFF),
             Map.entry("POST /customers/{id}/reset-password", STAFF),
             Map.entry("POST /accounts", STAFF),
+            Map.entry("GET /accounts", Set.of(CUSTOMER)),
             Map.entry("GET /accounts/{id}", EVERYONE),
             Map.entry("PATCH /accounts/{id}", Set.of(ADMIN)),
             Map.entry("POST /accounts/{id}/deposits", STAFF),

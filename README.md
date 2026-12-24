@@ -1,6 +1,6 @@
 # MiniBank
 
-Backend REST API cho một ngân hàng thu nhỏ: quản lý khách hàng, tài khoản, nạp, rút, chuyển tiền nội bộ và tra cứu lịch sử giao dịch.
+Backend REST API cho một ngân hàng thu nhỏ: quản lý khách hàng, tài khoản, nạp, rút, chuyển tiền nội bộ và tra cứu lịch sử giao dịch. Kèm giao diện web cho khách hàng.
 
 Java 21 · Spring Boot · PostgreSQL 17 · Flyway · Spring Security + JWT · Testcontainers
 
@@ -92,9 +92,15 @@ Nếu `minibank-app` đang chạy trong Docker, dừng nó trước (`docker com
 1. Đăng nhập bằng tài khoản `ADMIN`: `POST /auth/login`.
 2. Đổi mật khẩu khởi tạo: `POST /auth/change-password`. Trước bước này, mọi API khác trả `403 PASSWORD_CHANGE_REQUIRED`.
 3. Dùng token mới để đăng ký khách hàng (`POST /customers`), mở tài khoản (`POST /accounts`) và nạp tiền (`POST /accounts/{id}/deposits`).
-4. Khách hàng đăng nhập bằng email và mật khẩu tạm, đổi mật khẩu, rồi chuyển tiền (`POST /transfers`).
+4. Khách hàng đăng nhập bằng email và mật khẩu tạm, đổi mật khẩu, rồi chuyển tiền: trên giao diện web, hoặc qua API (`POST /transfers`).
 
 Payload của từng API: [docs/api-design.md](docs/api-design.md).
+
+### Giao diện web
+
+Mở `http://localhost:8080` bằng trình duyệt. Khách hàng xem được tài khoản, lịch sử giao dịch và chuyển tiền. Khách mới đăng nhập bằng email và mật khẩu tạm nhận khi đăng ký, rồi đặt mật khẩu của mình.
+
+Phần đăng ký khách, mở tài khoản, nạp và rút tiền chưa có màn hình; nhân viên dùng API hoặc bộ Postman bên dưới.
 
 ### Quên mật khẩu ADMIN
 

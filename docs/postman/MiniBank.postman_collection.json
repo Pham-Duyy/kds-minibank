@@ -2,7 +2,7 @@
   "info": {
     "name": "MiniBank",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Đủ 18 API của MiniBank, chạy lần lượt từ trên xuống.\n\nTrước khi chạy: mở tab **Variables** của collection, điền `adminPassword` (giá trị `MINIBANK_ADMIN_PASSWORD` trong file `.env`). Token, mã khách hàng, mã tài khoản được lưu tự động sau mỗi request.\n\nKhông chia sẻ hay export collection khi đã điền mật khẩu."
+    "description": "Đủ 19 API của MiniBank, chạy lần lượt từ trên xuống.\n\nTrước khi chạy: mở tab **Variables** của collection, điền `adminPassword` (giá trị `MINIBANK_ADMIN_PASSWORD` trong file `.env`). Token, mã khách hàng, mã tài khoản được lưu tự động sau mỗi request.\n\nKhông chia sẻ hay export collection khi đã điền mật khẩu."
   },
   "item": [
     {
@@ -583,6 +583,55 @@
                 }
               }
             },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Xem các tài khoản của tôi (UC-19)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tra ve 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Co dung 2 tai khoan vua mo', () => pm.expect(pm.response.json().totalItems).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/accounts?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Khách lấy từ token, nên chỉ thấy tài khoản của chính mình.",
             "auth": {
               "type": "bearer",
               "bearer": [

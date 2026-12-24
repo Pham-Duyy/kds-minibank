@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 2.9 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
+| **Phiên bản** | 3.0 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -40,6 +40,7 @@
 | 2.7 | 23/12/2026 | Phạm Khương Duy | Chốt Q9 (bản 1.0 không deploy lên máy chủ); ghi rõ ràng buộc `UNIQUE` của `app_user.customer_id`. Chi tiết ở mục 12.17 |
 | 2.8 | 23/12/2026 | Phạm Khương Duy | Chốt Q8: cấp lại mật khẩu `ADMIN` bằng lệnh trên máy chủ. Chi tiết ở mục 12.18 |
 | 2.9 | 23/12/2026 | Phạm Khương Duy | Thêm quản lý nhân viên: UC-15 đến UC-18, `BR-20`. Chi tiết ở mục 12.19 |
+| 3.0 | 24/12/2026 | Phạm Khương Duy | Thêm giao diện web cho khách hàng và UC-19. Chi tiết ở mục 12.20 |
 
 ---
 
@@ -78,14 +79,14 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 
 | Trong phạm vi (làm) | Ngoài phạm vi (không làm ở bản phát hành 1.0) |
 | :--- | :--- |
-| Quản lý khách hàng | Giao diện web, ứng dụng mobile (chỉ xây dựng backend REST API) |
+| Quản lý khách hàng | Ứng dụng mobile; giao diện web (thêm **sau** bản 1.0, xem mục 5.15) |
 | Mở, khóa, mở khóa, đóng tài khoản thanh toán | Chuyển tiền liên ngân hàng |
 | Nạp tiền, rút tiền tại quầy | Thẻ ATM, thẻ tín dụng |
 | Chuyển tiền nội bộ giữa các tài khoản MiniBank | Cho vay, tiết kiệm có kỳ hạn, tính lãi |
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "2.8" là phiên bản của **tài liệu** đặc tả cho bản phát hành đó.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.0" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
 
 ### 1.4. Thuật ngữ
 
@@ -113,7 +114,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 ## 2. Tổng quan hệ thống
 
 ### 2.1. Mô tả
-MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý khách hàng và tài khoản thanh toán, xử lý nạp, rút, chuyển tiền nội bộ, lưu lịch sử giao dịch đầy đủ. Mọi chức năng được cung cấp qua REST API, để bất kỳ ứng dụng nào (web, mobile, công cụ nội bộ) cũng có thể kết nối.
+MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý khách hàng và tài khoản thanh toán, xử lý nạp, rút, chuyển tiền nội bộ, lưu lịch sử giao dịch đầy đủ. Mọi chức năng được cung cấp qua REST API, để bất kỳ ứng dụng nào (web, mobile, công cụ nội bộ) cũng có thể kết nối. Giao diện web cho khách hàng đi kèm ứng dụng cũng gọi đúng các API này.
 
 Điểm cốt lõi của hệ thống là **tính đúng đắn của tiền**: số dư không bao giờ sai, không âm, không bị trừ hai lần, và mọi biến động đều truy vết được.
 
@@ -131,6 +132,7 @@ MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý kh
 | :--- | :---: | :---: | :---: |
 | Đăng ký, xem danh sách khách hàng | ✗ | ✓ | ✓ |
 | Mở tài khoản | ✗ | ✓ | ✓ |
+| Xem danh sách tài khoản của chính mình | ✓ | ✗ | ✗ |
 | Xem tài khoản, số dư | Chỉ của mình | ✓ | ✓ |
 | Nạp tiền, rút tiền | ✗ | ✓ | ✓ |
 | Chuyển tiền | Từ tài khoản của mình | ✗ | ✗ |
@@ -184,6 +186,7 @@ kds-minibank/
 │   ├── exception/                lỗi nghiệp vụ + GlobalExceptionHandler
 │   └── config/                   cấu hình Security, JWT, ...
 ├── src/main/resources/application.yml
+├── src/main/resources/static/    giao diện web: index.html, ui/ (HTML, CSS, JavaScript thuần)
 ├── src/test/java/...             unit test, integration test
 ├── .github/workflows/ci.yml      CI: test, độ phủ, build image
 ├── Dockerfile, docker-compose.yml, docker-compose.dev.yml
@@ -250,6 +253,7 @@ Mức ưu tiên: **Must** = bắt buộc trong bản phát hành 1.0; **Should**
 | UC-16 | Xem danh sách giao dịch viên | ADMIN | Sau 1.0 | `GET /staff` |
 | UC-17 | Khóa, mở khóa giao dịch viên | ADMIN | Sau 1.0 | `PATCH /staff/{id}` |
 | UC-18 | Cấp lại mật khẩu tạm cho giao dịch viên | ADMIN | Sau 1.0 | `POST /staff/{id}/reset-password` |
+| UC-19 | Xem các tài khoản của tôi | CUSTOMER | Sau 1.0 | `GET /accounts` |
 
 ---
 
@@ -460,6 +464,18 @@ Chỉ `ADMIN` dùng được, và chỉ quản lý vai trò `TELLER`. Mã của 
 - **Đồng thời:** UC-17, UC-18 khóa bản ghi `APP_USER` trước khi đổi, như UC-13. Hai yêu cầu tạo cùng tên thì chỉ một yêu cầu thành công.
 - **Dấu vết:** log mức INFO ghi `id` của `ADMIN` và `id` của giao dịch viên bị tác động, không ghi mật khẩu.
 
+### 5.15. UC-19 · Xem các tài khoản của tôi, và giao diện web
+
+**UC-19.** Khách xem danh sách tài khoản của chính mình, phân trang, sắp xếp theo `id`, gồm cả tài khoản đang khóa và đã đóng (Q5). Khách được xác định từ token; không có tham số nào để chọn khách khác. Chưa có tài khoản thì trả danh sách rỗng. Nhân viên gọi thì `403 ACCESS_DENIED`; họ dùng UC-03.
+
+**Giao diện web** mở ở địa chỉ gốc của ứng dụng (`/`), dành cho `CUSTOMER`: đăng nhập, đổi mật khẩu, danh sách tài khoản, lịch sử theo tháng, chi tiết giao dịch, chuyển tiền. Nhân viên đăng nhập được nhưng chưa có màn hình riêng.
+
+- **Mở không cần đăng nhập:** chỉ các file tĩnh `/`, `/index.html`, `/ui/**`, không chứa dữ liệu. Mọi API vẫn cần token như mục 2.3.
+- **Phiên đăng nhập:** token nằm trong `sessionStorage`, mất khi đóng tab. Hết hạn thì phải đăng nhập lại. Đăng xuất chỉ xóa token ở trình duyệt; máy chủ không thu hồi token (mục 9).
+- **Chuyển tiền:** có bước xác nhận số tài khoản nhận và số tiền. Không hiện tên người nhận, vì API không cung cấp.
+- **Mất kết nối khi chuyển tiền:** giao diện báo chưa rõ kết quả và chặn tạo lệnh mới. Thử lại dùng đúng `Idempotency-Key` cũ nên tiền chỉ bị trừ một lần (`BR-08`). Lệnh còn được giữ khi tải lại trang hoặc khi phải đăng nhập lại.
+- **Chống chèn mã:** dữ liệu luôn hiện dưới dạng chữ; `Content-Security-Policy` chỉ cho chạy script và CSS của chính ứng dụng.
+
 ---
 
 ## 6. Quy tắc nghiệp vụ
@@ -616,6 +632,7 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `GET` | `/customers?name=&page=&size=` | TELLER, ADMIN | `200` |
 | `GET` | `/customers/{id}/accounts?page=&size=` | TELLER, ADMIN | `200` |
 | `POST` | `/accounts` | TELLER, ADMIN | `201` |
+| `GET` | `/accounts?page=&size=` | CUSTOMER (của mình) | `200` |
 | `GET` | `/accounts/{id}` | Tất cả (CUSTOMER: của mình) | `200` |
 | `PATCH` | `/accounts/{id}` | ADMIN | `200` |
 | `POST` | `/accounts/{id}/deposits` | TELLER, ADMIN | `201` |
@@ -965,3 +982,15 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 4 | Nhân viên nghỉ việc: xóa hay khóa | Chỉ khóa, để còn truy ra người thực hiện giao dịch | 5.14 |
 | 5 | Tên đăng nhập có thể trùng email của khách | Không cho dùng `@` | 5.14 |
 | 6 | Lưu dấu vết ở đâu | Trong log, không có bảng riêng | 5.14 |
+
+### 12.20. Phiên bản 3.0 (khi làm giao diện web cho khách hàng)
+
+| # | Vấn đề ở bản 2.9 | Đã chốt ở bản 3.0 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Giao diện web nằm ngoài phạm vi | Thêm sau bản 1.0, trước mắt cho `CUSTOMER` | 1.3, 5.15 |
+| 2 | Khách không có cách biết mã tài khoản của mình | UC-19 | 2.3, 4, 5.15, 8.2 |
+| 3 | Đặt giao diện ở đâu | Trong chính ứng dụng, HTML/CSS/JavaScript thuần, không thêm dịch vụ | 3.3 |
+| 4 | Lưu token ở đâu | `sessionStorage`, kèm `Content-Security-Policy` | 5.15 |
+| 5 | Mất mạng khi đang chuyển tiền | Thử lại với `Idempotency-Key` cũ | 5.15 |
+| 6 | Có hiện tên người nhận không | Không | 5.15 |
+| 7 | Mục 1.3 còn ghi tài liệu phiên bản "2.8" | Sửa lại cho khớp | 1.3 |
