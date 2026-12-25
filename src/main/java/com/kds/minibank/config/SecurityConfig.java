@@ -60,7 +60,7 @@ public class SecurityConfig {
      * nguoi dung nhap khong the thanh ma lay token trong sessionStorage.
      */
     private static final String CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self'; "
-            + "style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; "
+            + "style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; "
             + "frame-ancestors 'none'";
 
     private static final String PASSWORD_CHANGE_ONLY = "PASSWORD_CHANGE_ONLY";

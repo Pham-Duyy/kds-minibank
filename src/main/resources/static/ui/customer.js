@@ -1,19 +1,23 @@
 // Man hinh cua CUSTOMER: tai khoan cua toi (UC-19) va chuyen tien (UC-08).
+import { accountCard, allBalancesButton, balanceText, withBalance } from './account-card.js';
 import { api } from './api.js';
 import {
-  accountNumber, alertBox, AMOUNT_ERROR, amountField, field, form, h, invalid, money, parseAmount, statusBadge,
+  accountNumber, alertBox, AMOUNT_ERROR, amountField, field, form, h, invalid, parseAmount,
 } from './dom.js';
-import { historyScreen, transactionScreen } from './history.js';
+import { entryRow, historyScreen, transactionScreen } from './history.js';
 import { messageOf } from './messages.js';
 import { confirmOrder, hasUncertainOrder, uncertainNotice, uncertainScreen } from './money-order.js';
 import { load, show } from './view.js';
+
+const RECENT = 5;
+const activeOnly = (accounts) => accounts.filter((a) => a.status === 'ACTIVE');
 
 export function customerScreen(path, query) {
   const match = path.match(/^\/(accounts|transactions)\/(\d+)$/);
   if (match) return match[1] === 'accounts' ? historyScreen(match[2], query) : transactionScreen(match[2]);
   if (/^\/(transfer|order)$/.test(path) && hasUncertainOrder()) return uncertainScreen();
   if (path === '/transfer') {
-    return load('Chuyển tiền', api.myAccounts, (accounts) => transferForm(accounts.filter((a) => a.status === 'ACTIVE'),
+    return load('Chuyển tiền', api.myAccounts, (accounts) => transferForm(activeOnly(accounts),
       { fromAccountId: Number(query.get('from')) }));
   }
   return accountsScreen();
@@ -28,15 +32,50 @@ function accountsScreen() {
     }
     const total = accounts.reduce((sum, account) => sum + account.balance, 0);
     show('Tài khoản của tôi', uncertainNotice(),
-      h('section', { class: 'total' }, h('p', {}, 'Tổng số dư'), h('p', { class: 'total-amount num' }, money(total))),
-      h('ul', { class: 'accounts' }, accounts.map((account) => h('li', { class: 'card account' },
-        h('div', { class: 'account-head' }, h('span', { class: 'num account-number' }, accountNumber(account.accountNumber)),
-          statusBadge(account.status)),
-        h('p', { class: 'account-balance num' }, money(account.balance)),
-        h('div', { class: 'actions' },
-          h('a', { class: 'btn', href: `#/accounts/${account.id}` }, 'Lịch sử'),
-          account.status === 'ACTIVE' && h('a', { class: 'btn btn-primary', href: `#/transfer?from=${account.id}` }, 'Chuyển tiền'))))));
+      h('section', { class: 'card total' }, h('p', { class: 'muted' }, 'Tổng số dư'),
+        h('p', { class: 'total-amount num' }, balanceText(total), allBalancesButton())),
+      h('ul', { class: 'accounts' }, accounts.map((account) => accountCard(account, {
+        hideable: true,
+        actions: [h('a', { class: 'btn', href: `#/accounts/${account.id}` }, 'Lịch sử'),
+          account.status === 'ACTIVE' && h('a', { class: 'btn', href: `#/transfer?from=${account.id}` }, 'Chuyển tiền')],
+      }))),
+      h('div', { class: 'bento' }, quickTransfer(activeOnly(accounts)), recentPanel(accounts.filter((a) => a.status !== 'CLOSED'))));
   });
+}
+
+function quickTransfer(accounts) {
+  const heading = h('h2', {}, 'Chuyển tiền nhanh');
+  if (hasUncertainOrder()) {
+    return h('section', { class: 'card stack' }, heading, h('p', { class: 'muted' },
+      'Hãy kiểm tra lệnh chưa rõ kết quả trước khi tạo lệnh mới.'),
+    h('div', { class: 'actions' }, h('a', { class: 'btn btn-primary', href: '#/order' }, 'Kiểm tra lệnh này')));
+  }
+  if (accounts.length === 0) {
+    return h('section', { class: 'card stack' }, heading, h('p', { class: 'muted' }, 'Bạn cần ít nhất một tài khoản đang hoạt động.'));
+  }
+  return h('section', { class: 'card stack' }, heading, transferFields(accounts, {}));
+}
+
+/** API chi co lich su cua tung tai khoan, nen tron cac giao dich moi nhat cua moi tai khoan chua dong (toi da 3). */
+function recentPanel(accounts) {
+  const body = h('div', { class: 'recent' });
+  const fill = async () => {
+    body.replaceChildren(h('p', { class: 'loading', role: 'status' }, 'Đang tải…'));
+    try {
+      const histories = await Promise.all(accounts.map(async (account) =>
+        (await api.recent(account.id, RECENT)).items.map((item) => ({ item, account }))));
+      const latest = histories.flat().sort((a, b) => b.item.transactionId - a.item.transactionId).slice(0, RECENT);
+      body.replaceChildren(latest.length === 0
+        ? h('p', { class: 'muted' }, 'Chưa có giao dịch nào.')
+        : h('ul', { class: 'entries' }, latest.map(({ item, account }) => entryRow(item, account))));
+    } catch (e) {
+      if (!e.code) throw e;
+      body.replaceChildren(alertBox(messageOf(e)),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: fill }, 'Thử lại')));
+    }
+  };
+  fill();
+  return h('section', { class: 'card stack' }, h('h2', {}, 'Giao dịch gần đây'), body);
 }
 
 function transferForm(accounts, draft, error) {
@@ -45,12 +84,17 @@ function transferForm(accounts, draft, error) {
       h('p', {}, 'Bạn cần ít nhất một tài khoản đang hoạt động.')));
     return;
   }
-  const from = h('select', { id: 'from' }, accounts.map((a) =>
-    h('option', { value: a.id, selected: a.id === draft.fromAccountId }, `${accountNumber(a.accountNumber)} · ${money(a.balance)}`)));
+  show('Chuyển tiền', h('section', { class: 'card narrow' }, error && alertBox(error), transferFields(accounts, draft)));
+}
+
+function transferFields(accounts, draft) {
+  const from = h('select', { id: 'from' }, accounts.map((a) => withBalance(
+    h('option', { value: a.id, selected: a.id === draft.fromAccountId }), a.balance,
+    (balance) => `${accountNumber(a.accountNumber)} · ${balance}`)));
   const to = h('input', { id: 'to', class: 'num', inputmode: 'numeric', autocomplete: 'off', value: draft.toAccountNumber || '' });
   const amount = amountField(draft.amount, 'Miễn phí. Tối đa 50.000.000 ₫ mỗi ngày từ một tài khoản.');
   const description = h('input', { id: 'description', maxlength: 255, autocomplete: 'off', value: draft.description || '' });
-  show('Chuyển tiền', h('section', { class: 'card narrow' }, error && alertBox(error), form([
+  return form([
     field('Từ tài khoản', from),
     field('Số tài khoản nhận', to, '10 chữ số, tài khoản MiniBank.'),
     ...amount.nodes,
@@ -65,6 +109,8 @@ function transferForm(accounts, draft, error) {
     const body = {
       fromAccountId: source.id, toAccountNumber: number, amount: value, description: description.value.trim() || null,
     };
+    // Tu trang chinh thi doi dia chi, de link ve "#/" sau khi xong van chuyen duoc man hinh
+    if (!location.hash.startsWith('#/transfer')) window.history.pushState(null, '', '#/transfer');
     confirmOrder({
       kind: 'transfer', path: '/transfers', body, amount: value, accountId: source.id, again: '#/transfer',
       back: { href: '#/', text: 'Về danh sách tài khoản' },
@@ -76,5 +122,5 @@ function transferForm(accounts, draft, error) {
       ].filter(Boolean),
     }, 'MiniBank không hiện tên người nhận. Hãy kiểm tra kỹ số tài khoản, vì chuyển xong không tự hủy được.',
     (e) => transferForm(accounts, body, e));
-  })));
+  });
 }

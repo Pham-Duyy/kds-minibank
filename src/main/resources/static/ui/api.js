@@ -1,6 +1,7 @@
 // Goi REST API va giu phien dang nhap trong sessionStorage: tai lai trang van con, dong tab thi mat.
 const SESSION = 'minibank.session';
 const PENDING = 'minibank.pendingOrder';
+const HIDE_BALANCES = 'minibank.hideBalances';
 const TIMEOUT_MS = 20000;
 
 export class ApiError extends Error {
@@ -32,6 +33,10 @@ export const saveSession = (value) => write(SESSION, value);
 /** Lenh tien da gui ma chua ro ket qua (xem money-order.js). Giu qua tai lai trang va het phien. */
 export const pendingOrder = () => read(PENDING);
 export const savePendingOrder = (value) => write(PENDING, value);
+
+/** Khach chon an so du: chi luu co hay khong, khong luu so du. */
+export const balancesHidden = () => read(HIDE_BALANCES) === true;
+export const saveBalancesHidden = (hidden) => write(HIDE_BALANCES, hidden || null);
 
 let onExpired = () => {};
 export const whenSessionExpires = (callback) => { onExpired = callback; };
@@ -79,6 +84,7 @@ export const api = {
   account: (accountId) => call('GET', `/accounts/${id(accountId)}`),
   history: (accountId, month, page) =>
     call('GET', `/accounts/${id(accountId)}/transactions?${new URLSearchParams({ ...(month && { month }), page, size: 20 })}`),
+  recent: (accountId, size) => call('GET', `/accounts/${id(accountId)}/transactions?page=0&size=${size}`),
   transaction: (transactionId) => call('GET', `/transactions/${id(transactionId)}`),
   /** Nap, rut, chuyen tien. */
   order: (path, key, body) => call('POST', path, { body, headers: { 'Idempotency-Key': key } }),

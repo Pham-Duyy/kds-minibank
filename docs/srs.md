@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 3.4 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
+| **Phiên bản** | 3.5 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -45,6 +45,7 @@
 | 3.2 | 24/12/2026 | Phạm Khương Duy | UC-03: tìm khách theo số tài khoản hoặc CCCD. Chi tiết ở mục 12.22 |
 | 3.3 | 24/12/2026 | Phạm Khương Duy | Chốt Q6: lưu lịch sử giao dịch vô thời hạn. Chi tiết ở mục 12.23 |
 | 3.4 | 25/12/2026 | Phạm Khương Duy | UC-03: tìm khách theo tên không cần gõ dấu. Chi tiết ở mục 12.24 |
+| 3.5 | 25/12/2026 | Phạm Khương Duy | Nâng cấp giao diện web: thẻ tài khoản, giao dịch gần đây, ẩn số dư. Chi tiết ở mục 12.25 |
 
 ---
 
@@ -90,7 +91,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.4" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.5" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
 
 ### 1.4. Thuật ngữ
 
@@ -478,7 +479,7 @@ Chỉ `ADMIN` dùng được, và chỉ quản lý vai trò `TELLER`. Mã của 
 
 | Vai trò | Màn hình |
 | :--- | :--- |
-| `CUSTOMER` | Danh sách tài khoản của mình, chuyển tiền |
+| `CUSTOMER` | Trang chính gồm tổng số dư, thẻ tài khoản, chuyển tiền nhanh, giao dịch gần đây; màn hình chuyển tiền |
 | `TELLER`, `ADMIN` | Tìm, đăng ký khách hàng; chi tiết khách; mở tài khoản; nạp, rút tiền; cấp lại mật khẩu tạm cho khách |
 | Chỉ `ADMIN` | Khóa, mở khóa, đóng tài khoản; quản lý giao dịch viên |
 
@@ -486,14 +487,18 @@ Giao diện chỉ ẩn chức năng không dùng được; quyền luôn do API 
 
 - **Mở không cần đăng nhập:** chỉ các file tĩnh `/`, `/index.html`, `/ui/**`, không chứa dữ liệu. Mọi API vẫn cần token như mục 2.3.
 - **Phiên đăng nhập:** token nằm trong `sessionStorage`, mất khi đóng tab. Hết hạn thì phải đăng nhập lại. Đăng xuất chỉ xóa token ở trình duyệt; máy chủ không thu hồi token (mục 9).
-- **Chuyển tiền:** có bước xác nhận số tài khoản nhận và số tiền. Không hiện tên người nhận, vì API không cung cấp.
+- **Giao dịch gần đây:** 5 giao dịch mới nhất, trộn từ các tài khoản chưa đóng của khách. Phần này lỗi thì số dư vẫn hiện.
+- **Ẩn số dư** (chỉ `CUSTOMER`): mặc định hiện. Nút ở tổng số dư áp dụng cho mọi số dư; nút trên thẻ chỉ đổi tạm thẻ đó. Lựa chọn nhớ trong tab, xóa khi đăng xuất. Số tiền giao dịch không bị ẩn.
+- **Chọn nhanh số tiền:** nút 100.000, 500.000, 1.000.000, 5.000.000 thay số đang nhập, không cộng dồn.
+- **Chuyển tiền:** có bước xác nhận số tài khoản nhận và số tiền, kể cả khi chuyển nhanh từ trang chính. Không hiện tên người nhận, vì API không cung cấp.
 - **Nạp, rút tiền:** có bước xác nhận tên khách, số tài khoản và số tiền.
 - **Mật khẩu tạm** (UC-02, UC-14, UC-15, UC-18): hiện một lần trong hộp thoại, chỉ đóng bằng nút xác nhận đã lưu; không lưu ở trình duyệt.
 - **Tìm khách hàng:** một ô chung; 10 chữ số là số tài khoản, 12 chữ số là CCCD, còn lại là họ tên. Tìm theo số thì mở thẳng trang của khách; số đã nhập không được lưu lại.
+- **Tổng quan đầu trang Khách hàng:** số khách (hoặc số khách tìm thấy), giờ hết phiên, nút đăng ký khách; `ADMIN` có thêm số giao dịch viên. Số giao dịch viên lỗi thì phần còn lại vẫn dùng được.
 - **Danh sách khách hàng:** chỉ hiện 4 số cuối CCCD; trang chi tiết hiện đủ.
 - **Mất kết nối khi nạp, rút, chuyển tiền:** giao diện báo chưa rõ kết quả và chặn tạo lệnh mới. Thử lại dùng đúng `Idempotency-Key` cũ nên tiền chỉ được tính một lần (`BR-08`). Lệnh còn được giữ khi tải lại trang hoặc khi phải đăng nhập lại.
 - **Mất kết nối khi đăng ký khách, mở tài khoản, tạo giao dịch viên:** các API này không có `Idempotency-Key`, nên giao diện không tự gửi lại mà hướng dẫn kiểm tra danh sách trước.
-- **Chống chèn mã:** dữ liệu luôn hiện dưới dạng chữ; `Content-Security-Policy` chỉ cho chạy script và CSS của chính ứng dụng.
+- **Chống chèn mã:** dữ liệu luôn hiện dưới dạng chữ; `Content-Security-Policy` chỉ cho dùng script, CSS và font của chính ứng dụng.
 
 ---
 
@@ -1055,3 +1060,14 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 1 | Tìm tên phải gõ đúng dấu | Không phân biệt dấu; `đ` và `d` như nhau | 5.13 |
 | 2 | Từ khóa có dấu thì khớp thế nào | Cũng bỏ dấu, nên `Hoà` khớp `Hòa`; đổi lại `Hà` khớp cả `Hạ` | 5.13 |
 | 3 | Bỏ dấu lúc nào | Khi lưu, ở cột `full_name_search` do PostgreSQL tự tính | 7.2 |
+
+### 12.25. Phiên bản 3.5 (khi nâng cấp giao diện web)
+
+| # | Vấn đề ở bản 3.4 | Đã chốt ở bản 3.5 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Không có API lịch sử chung cho mọi tài khoản | Giao diện trộn lịch sử của các tài khoản chưa đóng; không thêm API | 5.15 |
+| 2 | Chuyển tiền nhanh có bỏ bước xác nhận không | Không | 5.15 |
+| 3 | Ẩn số dư áp dụng cho ai, nhớ bao lâu | Chỉ khách hàng; nhớ trong tab, xóa khi đăng xuất | 5.15 |
+| 4 | Chọn nhanh số tiền thay hay cộng dồn | Thay số đang nhập | 5.15 |
+| 5 | Số liệu tổng quan lấy từ đâu | `totalItems` của API danh sách sẵn có; không thêm API | 5.15 |
+| 6 | Dùng font Inter từ đâu | File đặt trong `/ui/fonts`, thêm `font-src 'self'` vào `Content-Security-Policy` | 5.15 |
