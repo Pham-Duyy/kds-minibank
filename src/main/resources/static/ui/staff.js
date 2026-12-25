@@ -1,11 +1,13 @@
 // Man hinh cua TELLER va ADMIN: khach hang, tai khoan, nap rut; rieng ADMIN: trang thai tai khoan, giao dich vien.
 // An nut chi de de dung. Quyen do backend kiem tra.
+import { accountCard } from './account-card.js';
 import { api, session } from './api.js';
 import {
-  accountNumber, alertBox, AMOUNT_ERROR, amountField, confirmDialog, details, field, form, h, invalid, money,
+  accountNumber, alertBox, AMOUNT_ERROR, amountField, avatar, confirmDialog, details, field, form, h, invalid, money,
   pageOf, pager, parseAmount, passwordDialog, plainDate, statusBadge,
 } from './dom.js';
 import { historyScreen, transactionScreen } from './history.js';
+import { icon } from './icons.js';
 import { messageOf } from './messages.js';
 import { confirmOrder, hasUncertainOrder, uncertainNotice, uncertainScreen } from './money-order.js';
 import { currentScreen, go, load, render, setFlash, show } from './view.js';
@@ -86,25 +88,61 @@ async function openByNumber(digits) {
   go(`#/customers/${result.items[0].id}`);
 }
 
+const kpi = (name, label, value, note) => h('div', { class: 'card kpi' }, h('span', { class: 'kpi-icon' }, icon(name)),
+  h('div', {}, h('p', { class: 'kpi-label' }, label), h('p', { class: 'kpi-value num' }, value), h('p', { class: 'hint' }, note)));
+
+/** Gio het han doc tu token, chi de hien thi; het phien hay chua do backend quyet dinh. */
+function sessionEnd() {
+  const payload = session().token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  return new Date(JSON.parse(atob(payload)).exp * 1000)
+    .toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+}
+
+/** So giao dich vien tai rieng: loi o day khong duoc chan viec phuc vu khach. */
+function staffKpi() {
+  const count = h('span', {}, '…');
+  api.staff(0).then((result) => { count.textContent = result.totalItems; }, (e) => {
+    if (!e.code) throw e;
+    count.textContent = '—';
+  });
+  return kpi('badge', 'Giao dịch viên', count, h('a', { href: '#/staff' }, 'Xem danh sách'));
+}
+
+const customerKpis = (total) => h('section', { class: 'kpis', 'aria-label': 'Tổng quan' },
+  kpi('users', search.name ? 'Khách tìm thấy' : 'Tổng số khách hàng', String(total),
+    search.name ? `Tên chứa “${search.name}”` : 'Đã đăng ký tại MiniBank'),
+  isAdmin() && staffKpi(),
+  kpi('clock', 'Phiên làm việc', `đến ${sessionEnd()}`, 'Hết giờ thì đăng nhập lại'),
+  h('a', { class: 'card kpi kpi-action', href: '#/customers/new' }, h('span', { class: 'kpi-icon' }, icon('userPlus')),
+    h('div', {}, h('p', { class: 'kpi-value' }, 'Đăng ký khách hàng'), h('p', { class: 'hint' }, 'Tạo hồ sơ mới'))));
+
 function customersScreen(query) {
   if (search.username !== session().username) search = { username: session().username, name: '' };
   const page = pageOf(query);
   return load('Khách hàng', () => api.customers(search.name, page), (result) => {
     const name = h('input', { id: 'name', type: 'search', maxlength: 100, autocomplete: 'off', value: search.name });
     const error = h('div', { class: 'form-error' });
-    const button = h('button', { class: 'btn', type: 'submit' }, 'Tìm');
+    const button = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('search'), 'Tìm');
+    const showAll = h('button', {
+      class: 'btn', type: 'button', onclick() {
+        search.name = '';
+        go('#/');
+      },
+    }, 'Xem tất cả');
     const results = h('div', { class: 'results' },
       result.items.length === 0
         ? h('section', { class: 'card empty' }, h('h2', {}, 'Không tìm thấy khách hàng'),
           h('p', {}, search.name ? `Không có khách nào tên chứa “${search.name}”.` : 'Chưa có khách hàng nào.'))
-        : h('ul', { class: 'card entries' }, result.items.map((c) => h('li', {},
+        : h('ul', { class: 'card entries clients' }, result.items.map((c) => h('li', {},
           h('a', { href: `#/customers/${c.id}` },
+            avatar(c.fullName, c.id),
             h('span', { class: 'entry-main' }, h('strong', {}, c.fullName), h('span', { class: 'muted' }, c.email)),
             h('span', { class: 'entry-amount num' }, h('span', {}, `Sinh ${plainDate(c.dateOfBirth)}`),
-              h('span', {}, `CCCD ••••${c.idNumber.slice(-4)}`)))))),
+              h('span', {}, `CCCD ••••${c.idNumber.slice(-4)}`)),
+            h('span', { class: 'entry-more' }, h('span', {}, 'Xem chi tiết'), icon('arrowRight')))))),
       pager(page, result.totalPages, (p) => `#/?page=${p}`));
-    show('Khách hàng', uncertainNotice(),
-      h('div', { class: 'toolbar' },
+    show('Khách hàng', uncertainNotice(), customerKpis(result.totalItems),
+      h('section', { class: 'card' },
         h('form', {
           class: 'search', role: 'search', async onsubmit(event) {
             event.preventDefault();
@@ -128,8 +166,7 @@ function customersScreen(query) {
             }
           },
         }, field('Họ tên, số tài khoản hoặc CCCD', name,
-          'Họ tên không cần gõ dấu. Để trống để xem tất cả.'), button, error),
-        h('a', { class: 'btn btn-primary', href: '#/customers/new' }, 'Đăng ký khách')),
+          'Họ tên không cần gõ dấu.'), button, showAll, error)),
       results);
   });
 }
@@ -168,21 +205,19 @@ function customerDetailScreen(customerId) {
   const fetchData = () => Promise.all([api.customer(customerId), api.customerAccounts(customerId)]);
   return load('Khách hàng', fetchData, ([customer, accounts]) => {
     const full = accounts.filter((a) => a.status !== 'CLOSED').length >= MAX_OPEN_ACCOUNTS;
-    show(customer.fullName, uncertainNotice(),
-      h('section', { class: 'card' }, details([
+    show(customer.fullName, uncertainNotice(), h('div', { class: 'split' },
+      h('section', { class: 'card split-side' }, details([
         ['Ngày sinh', plainDate(customer.dateOfBirth), true], ['Số CCCD', customer.idNumber, true],
         ['Số điện thoại', customer.phone, true], ['Email, tên đăng nhập', customer.email],
       ]), actionButton('Cấp lại mật khẩu tạm', () => resetPassword(customer.fullName, () => api.resetCustomerPassword(customer.id)))),
-      h('div', { class: 'toolbar' }, h('h2', {}, 'Tài khoản'),
+      h('div', { class: 'split-main' }, h('div', { class: 'toolbar' }, h('h2', {}, 'Tài khoản'),
         actionButton('Mở tài khoản', () => openAccount(customer), { class: 'btn btn-primary', disabled: full })),
       full && h('p', { class: 'hint' }, 'Khách đã có đủ 3 tài khoản chưa đóng nên không mở thêm được.'),
       accounts.length === 0
         ? h('section', { class: 'card empty' }, h('p', {}, 'Khách chưa có tài khoản nào.'))
-        : h('ul', { class: 'accounts' }, accounts.map((account) => h('li', { class: 'card account' },
-          h('div', { class: 'account-head' }, h('span', { class: 'num account-number' }, accountNumber(account.accountNumber)),
-            statusBadge(account.status)),
-          h('p', { class: 'account-balance num' }, money(account.balance)),
-          h('div', { class: 'actions' }, h('a', { class: 'btn', href: `#/accounts/${account.id}` }, account.status === 'CLOSED' ? 'Xem lịch sử' : 'Xem và giao dịch'))))),
+        : h('ul', { class: 'accounts' }, accounts.map((account) => accountCard(account, {
+          actions: h('a', { class: 'btn', href: `#/accounts/${account.id}` }, account.status === 'CLOSED' ? 'Xem lịch sử' : 'Xem và giao dịch'),
+        }))))),
       h('a', { class: 'back', href: '#/' }, 'Về danh sách khách hàng'));
   });
 }
@@ -218,7 +253,7 @@ const accountPanel = {
     const closed = account.status === 'CLOSED';
     const link = (suffix, text, kind = '') => h('a', { class: `btn ${kind}`, href: `#/accounts/${account.id}/${suffix}` }, text);
     const canClose = account.balance === 0;
-    return [uncertainNotice(), h('section', { class: 'card' },
+    return h('section', { class: 'card' },
       details([['Chủ tài khoản', customer.fullName], ['Ngày sinh', plainDate(customer.dateOfBirth), true]]),
       closed ? h('p', { class: 'hint' }, 'Tài khoản đã đóng, chỉ xem được lịch sử.')
         : h('div', { class: 'actions' },
@@ -229,7 +264,7 @@ const accountPanel = {
       !closed && !active && !isAdmin() && h('p', { class: 'hint' }, 'Tài khoản đang bị khóa nên không nạp, rút được. Liên hệ quản trị viên để mở khóa.'),
       !closed && isAdmin() && !canClose && h('p', { class: 'hint' }, active
         ? 'Muốn đóng tài khoản, hãy rút hết tiền trước.'
-        : 'Muốn đóng tài khoản, hãy mở khóa rồi rút hết tiền trước.'))];
+        : 'Muốn đóng tài khoản, hãy mở khóa rồi rút hết tiền trước.'));
   },
 };
 
@@ -315,12 +350,12 @@ function staffListScreen(query) {
   return load('Giao dịch viên', () => api.staff(page), (result) => {
     show('Giao dịch viên',
       h('div', { class: 'toolbar' }, h('p', { class: 'muted' }, 'Người bị khóa mất quyền truy cập ngay lập tức.'),
-        h('a', { class: 'btn btn-primary', href: '#/staff/new' }, 'Tạo giao dịch viên')),
+        h('a', { class: 'btn btn-primary', href: '#/staff/new' }, icon('userPlus'), 'Tạo giao dịch viên')),
       result.items.length === 0
         ? h('section', { class: 'card empty' }, h('p', {}, 'Chưa có giao dịch viên nào.'))
-        : h('ul', { class: 'accounts' }, result.items.map((s) => h('li', { class: 'card account' },
-          h('div', { class: 'account-head' }, h('strong', { class: 'person' }, s.fullName || s.username), statusBadge(s.status)),
-          h('p', { class: 'muted' }, s.username),
+        : h('ul', { class: 'card people' }, result.items.map((s) => h('li', {}, avatar(s.fullName || s.username, s.id),
+          h('div', { class: 'entry-main' }, h('strong', { class: 'person' }, s.fullName || s.username),
+            h('span', { class: 'muted' }, s.username)), statusBadge(s.status),
           h('div', { class: 'actions' },
             actionButton(s.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa', () => changeStaffStatus(s)),
             actionButton('Cấp lại mật khẩu', () => resetPassword(s.username, () => api.resetStaffPassword(s.id))))))),

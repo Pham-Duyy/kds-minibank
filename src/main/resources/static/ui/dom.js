@@ -89,6 +89,13 @@ export const pageOf = (query) => Math.max(0, Number.parseInt(query.get('page'), 
 
 // ---------- Form ----------
 
+/** Vong tron 2 chu cai: chu dau va chu cuoi cua ho ten. Ten da nam ngay ben canh nen trinh doc man hinh bo qua. */
+export function avatar(name, id) {
+  const words = name.trim().split(/\s+/);
+  const letters = [words[0], words.length > 1 && words.at(-1)].filter(Boolean).map((word) => [...word][0]).join('');
+  return h('span', { class: `avatar avatar-${id % 6}`, 'aria-hidden': 'true' }, letters.toUpperCase());
+}
+
 export function field(label, input, hint) {
   const hintId = `${input.id}-hint`;
   if (hint) input.setAttribute('aria-describedby', hintId);
@@ -96,16 +103,27 @@ export function field(label, input, hint) {
     hint && h('p', { class: 'hint', id: hintId }, hint));
 }
 
-/** O nhap so tien kem dong xem truoc da dinh dang. */
+const QUICK_AMOUNTS = [100_000, 500_000, 1_000_000, 5_000_000];
+const plainAmount = (value) => new Intl.NumberFormat('vi-VN').format(value);
+
+/** O nhap so tien, cac nut chon nhanh (thay so dang nhap, khong cong don) va dong xem truoc da dinh dang. */
 export function amountField(value, hint) {
   const preview = h('output', { class: 'amount-preview num', for: 'amount' });
   const update = () => {
     const amount = parseAmount(input.value);
     preview.textContent = amount ? money(amount) : '';
+    quick.forEach((button, i) => button.setAttribute('aria-pressed', String(QUICK_AMOUNTS[i] === amount)));
   };
+  const quick = QUICK_AMOUNTS.map((amount) => h('button', {
+    class: 'quick-amount num', type: 'button', onclick() {
+      input.value = plainAmount(amount);
+      update();
+    },
+  }, plainAmount(amount)));
   const input = h('input', { id: 'amount', class: 'num', inputmode: 'numeric', autocomplete: 'off', value: value || '', oninput: update });
   update();
-  return { input, nodes: [field('Số tiền (₫)', input, hint), preview] };
+  return { input, nodes: [field('Số tiền (₫)', input, hint),
+    h('div', { class: 'quick-amounts', role: 'group', 'aria-label': 'Chọn nhanh số tiền' }, quick), preview] };
 }
 
 /** Loi kiem tra tren form, kem cau thong bao san. */

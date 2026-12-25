@@ -1,5 +1,5 @@
 // Diem khoi dong: phien dang nhap, mat khau va chon man hinh theo vai tro.
-import { api, pendingOrder, savePendingOrder, saveSession, session, whenSessionExpires } from './api.js';
+import { api, pendingOrder, saveBalancesHidden, savePendingOrder, saveSession, session, whenSessionExpires } from './api.js';
 import { customerScreen } from './customer.js';
 import { alertBox, field, form, h, invalid } from './dom.js';
 import { staffScreen } from './staff.js';
@@ -29,6 +29,8 @@ function loginScreen() {
       setLoginNotice(null);
       // Lenh tien dang do chi thuoc ve nguoi da tao no
       if (pendingOrder() && !sameUser(pendingOrder().username, name)) savePendingOrder(null);
+      // Lua chon an so du chi giu khi chinh nguoi do dang nhap lai sau khi het phien
+      if (!notice || !sameUser(notice.username || '', name)) saveBalancesHidden(false);
       saveSession({ username: name, token: result.accessToken, role: result.role, mustChangePassword: result.mustChangePassword });
       // Cung nguoi dang nhap lai sau khi het phien thi quay ve dung man hinh cu
       if (notice && sameUser(notice.username, name)) render();

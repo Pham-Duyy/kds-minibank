@@ -1,7 +1,7 @@
 # CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
 
 > **Nguồn sự thật duy nhất (Single Source of Truth):**
-> - Nghiệp vụ, Use Case (`UC-01`–`UC-19`), Quy tắc (`BR-01`–`BR-20`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v3.4).
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-19`), Quy tắc (`BR-01`–`BR-20`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v3.5).
 > - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
 > - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
 
@@ -48,8 +48,9 @@
    - Tài khoản `ADMIN` (và `TELLER` ở profile `dev`) khởi tạo bằng code Java lúc app start từ biến môi trường (`MINIBANK_ADMIN_*`, `MINIBANK_TELLER_*`), `temp_password_expires_at = NULL`.
    - `ADMIN` quên mật khẩu: cấp lại bằng lệnh `--reset-admin-password` trên máy chủ (`AdminPasswordResetRunner`, SRS 5.10). **Cấm** thêm API cho việc này; mật khẩu tạm in thẳng ra màn hình, không qua log.
 8. **Giao diện web** (`src/main/resources/static/`, SRS 5.15): HTML/CSS/JavaScript thuần, không có bước build.
-   - Module trong `ui/`: `app.js` (phiên, chọn màn hình), `view.js` (khung trang, điều hướng), `dom.js` (`h()`, form, hộp thoại), `money-order.js` (gửi và thử lại lệnh tiền), `history.js`, `customer.js`, `staff.js`. Thêm file mới thì thêm vào `WebUiTest`.
-   - Dữ liệu chỉ hiển thị qua hàm `h()` (text node). **Cấm** `innerHTML`, script hay style viết thẳng trong HTML, và tài nguyên từ trang khác: CSP trong `SecurityConfig` sẽ chặn.
+   - Module trong `ui/`: `app.js` (phiên, chọn màn hình), `view.js` (khung trang, điều hướng), `dom.js` (`h()`, form, hộp thoại), `icons.js` (icon SVG bằng `createElementNS`), `account-card.js` (thẻ tài khoản, ẩn số dư, sao chép số tài khoản), `money-order.js` (gửi và thử lại lệnh tiền), `history.js`, `customer.js`, `staff.js`. Thêm file mới thì thêm vào `WebUiTest`.
+   - Dữ liệu chỉ hiển thị qua hàm `h()` (text node). **Cấm** `innerHTML`, script hay style viết thẳng trong HTML, và tài nguyên từ trang khác (font Inter nằm trong `ui/fonts/`): CSP trong `SecurityConfig` sẽ chặn.
+   - Số dư trên màn hình của khách phải hiện qua `balanceText()` hoặc `withBalance()`, để nút ẩn số dư có tác dụng.
    - Chỉ `/`, `/index.html`, `/ui/**` mở không cần đăng nhập. **Cấm** đặt API dưới `/ui`.
    - Nạp, rút, chuyển tiền phải đi qua `money-order.js`: gửi lại dùng `Idempotency-Key` cũ; chỉ tạo key mới cho lệnh mới. API tạo mới không có key thì **cấm** tự gửi lại.
    - Mật khẩu tạm chỉ hiện qua `passwordDialog()`; **cấm** lưu vào `sessionStorage` hay URL.

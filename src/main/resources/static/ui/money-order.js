@@ -1,4 +1,5 @@
 // Lenh tien (nap, rut, chuyen): xac nhan, gui, va thu lai an toan khi mat ket noi (BR-08).
+import { balanceText } from './account-card.js';
 import { api, pendingOrder, savePendingOrder, session } from './api.js';
 import { alertBox, confirmDialog, dateTime, details, form, h, money } from './dom.js';
 import { messageOf } from './messages.js';
@@ -52,7 +53,7 @@ async function send(order, mine, rejected) {
 function successScreen(result, order) {
   show(`${KINDS[order.kind].action} thành công`, h('section', { class: 'card narrow' },
     h('p', { class: 'detail-amount num' }, money(result.amount)),
-    details([...order.rows, ['Số dư sau giao dịch', money(result.balanceAfter), true],
+    details([...order.rows, ['Số dư sau giao dịch', balanceText(result.balanceAfter), true],
       ['Thời gian', dateTime(result.createdAt), true], ['Mã giao dịch', String(result.transactionId), true]]),
     h('div', { class: 'actions' }, h('a', { class: 'btn btn-primary', href: order.back.href }, order.back.text),
       h('button', { class: 'btn', type: 'button', onclick: () => go(order.again) }, KINDS[order.kind].again))));
