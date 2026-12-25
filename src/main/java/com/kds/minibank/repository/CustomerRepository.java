@@ -15,8 +15,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     boolean existsByIdNumber(String idNumber);
 
-    /** Spring Data tu escape % va _ trong name, nen chung duoc tim nhu ky tu thuong. */
-    Page<Customer> findByFullNameContainingIgnoreCase(String name, Pageable pageable);
+    /** name da bo dau. Spring Data tu escape % va _, nen chung duoc tim nhu ky tu thuong. */
+    Page<Customer> findByFullNameSearchContaining(String name, Pageable pageable);
 
     Page<Customer> findByIdNumber(String idNumber, Pageable pageable);
 

@@ -128,7 +128,7 @@ function customersScreen(query) {
             }
           },
         }, field('Họ tên, số tài khoản hoặc CCCD', name,
-          'Họ tên phải đúng dấu, ví dụ “Nguyễn”. Để trống để xem tất cả.'), button, error),
+          'Họ tên không cần gõ dấu. Để trống để xem tất cả.'), button, error),
         h('a', { class: 'btn btn-primary', href: '#/customers/new' }, 'Đăng ký khách')),
       results);
   });

@@ -20,6 +20,10 @@ public class Customer {
     @Column(length = 100, nullable = false)
     private String fullName;
 
+    /** Ho ten khong dau, chu thuong; PostgreSQL tu tinh (migration V7), chi dung de tim kiem. */
+    @Column(nullable = false, insertable = false, updatable = false)
+    private String fullNameSearch;
+
     @Column(nullable = false)
     private LocalDate dateOfBirth;
 

@@ -1,7 +1,7 @@
 # CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
 
 > **Nguồn sự thật duy nhất (Single Source of Truth):**
-> - Nghiệp vụ, Use Case (`UC-01`–`UC-19`), Quy tắc (`BR-01`–`BR-20`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v3.3).
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-19`), Quy tắc (`BR-01`–`BR-20`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v3.4).
 > - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
 > - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
 
@@ -44,6 +44,7 @@
    - `JWT_SECRET` đọc từ biến môi trường, ít nhất 32 byte; thiếu thì ứng dụng không khởi động.
 7. **Flyway & Khởi tạo nhân viên:**
    - Flyway chỉ tạo cấu trúc (bảng, index, sequence). **Cấm** đưa mật khẩu hoặc seed user vào file SQL migration.
+   - Cột `customer.full_name_search` (migration V7) và `SearchText` phải bỏ dấu giống nhau; sửa một bên thì sửa cả hai (`CustomerNameSearchMigrationTest` kiểm tra).
    - Tài khoản `ADMIN` (và `TELLER` ở profile `dev`) khởi tạo bằng code Java lúc app start từ biến môi trường (`MINIBANK_ADMIN_*`, `MINIBANK_TELLER_*`), `temp_password_expires_at = NULL`.
    - `ADMIN` quên mật khẩu: cấp lại bằng lệnh `--reset-admin-password` trên máy chủ (`AdminPasswordResetRunner`, SRS 5.10). **Cấm** thêm API cho việc này; mật khẩu tạm in thẳng ra màn hình, không qua log.
 8. **Giao diện web** (`src/main/resources/static/`, SRS 5.15): HTML/CSS/JavaScript thuần, không có bước build.

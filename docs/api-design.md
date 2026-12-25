@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v3.3](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v3.4](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -225,6 +225,8 @@ Lỗi nghiệp vụ: `VALIDATION_ERROR`, `CUSTOMER_NOT_FOUND`, `ACCOUNT_LIMIT_RE
 ### 3.8. Tìm khách hàng
 
 `GET /customers?name=&page=0&size=20` (mọi tham số đều không bắt buộc)
+
+`name` khớp một phần, không phân biệt hoa thường và dấu: `nguyen` khớp `Nguyễn`.
 
 Response thành công (200):
 

@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 3.3 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
+| **Phiên bản** | 3.4 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -44,6 +44,7 @@
 | 3.1 | 24/12/2026 | Phạm Khương Duy | Thêm giao diện web cho nhân viên và API xem một khách hàng. Chi tiết ở mục 12.21 |
 | 3.2 | 24/12/2026 | Phạm Khương Duy | UC-03: tìm khách theo số tài khoản hoặc CCCD. Chi tiết ở mục 12.22 |
 | 3.3 | 24/12/2026 | Phạm Khương Duy | Chốt Q6: lưu lịch sử giao dịch vô thời hạn. Chi tiết ở mục 12.23 |
+| 3.4 | 25/12/2026 | Phạm Khương Duy | UC-03: tìm khách theo tên không cần gõ dấu. Chi tiết ở mục 12.24 |
 
 ---
 
@@ -89,7 +90,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.3" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.4" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
 
 ### 1.4. Thuật ngữ
 
@@ -445,7 +446,7 @@ Nếu thiếu biến môi trường, ứng dụng vẫn khởi động và ghi c
 | Thuộc tính | Nội dung |
 | :--- | :--- |
 | **Tác nhân** | TELLER, ADMIN |
-| **Tìm khách hàng** | Theo tên: khớp một phần, không phân biệt hoa thường, **có** phân biệt dấu (`nguyen` không khớp `Nguyễn`). Không gửi tên thì trả toàn bộ khách hàng |
+| **Tìm khách hàng** | Theo tên: khớp một phần, không phân biệt hoa thường và dấu, `đ` coi như `d` (`nguyen`, `Nguyễn` đều khớp cả `Nguyễn` và `Nguyen`). Không gửi tên thì trả toàn bộ khách hàng |
 | **Tìm theo số** | Theo số tài khoản (10 chữ số) hoặc CCCD (12 chữ số), gửi **đúng một** trong hai. Khớp chính xác, có 0 hoặc 1 khách; tài khoản đã khóa, đã đóng vẫn tìm được. Số gửi trong body để CCCD không nằm trên URL |
 | **Xem một khách hàng** | Theo mã khách hàng; trả thông tin đăng ký, không có thông tin mật khẩu |
 | **Tài khoản của khách** | Gồm cả tài khoản đã đóng, kèm trạng thái |
@@ -553,6 +554,7 @@ Quan hệ giữa các bảng:
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGINT` | PK, tự tăng | Mã khách hàng |
 | `full_name` | `VARCHAR(100)` | NOT NULL | Họ tên |
+| `full_name_search` | `TEXT` | NOT NULL, tự tính | Họ tên không dấu, chữ thường; PostgreSQL tính từ `full_name`, chỉ dùng để tìm kiếm (UC-03) |
 | `date_of_birth` | `DATE` | NOT NULL | Ngày sinh (đủ 18 tuổi, BR-10) |
 | `id_number` | `VARCHAR(20)` | NOT NULL, UNIQUE | Số giấy tờ tùy thân (BR-09) |
 | `email` | `VARCHAR(100)` | NOT NULL, UNIQUE | Email (BR-09) |
@@ -1045,3 +1047,11 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | # | Vấn đề ở bản 3.2 | Đã chốt ở bản 3.3 | Mục |
 | :---: | :--- | :--- | :--- |
 | 1 | Q6 còn mở: lịch sử giao dịch lưu bao lâu | Vô thời hạn trong phạm vi dự án này, để bảo toàn khả năng đối chiếu sổ cái (`BR-17`) | 7, 11 |
+
+### 12.24. Phiên bản 3.4 (khi làm tìm tên không cần gõ dấu)
+
+| # | Vấn đề ở bản 3.3 | Đã chốt ở bản 3.4 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Tìm tên phải gõ đúng dấu | Không phân biệt dấu; `đ` và `d` như nhau | 5.13 |
+| 2 | Từ khóa có dấu thì khớp thế nào | Cũng bỏ dấu, nên `Hoà` khớp `Hòa`; đổi lại `Hà` khớp cả `Hạ` | 5.13 |
+| 3 | Bỏ dấu lúc nào | Khi lưu, ở cột `full_name_search` do PostgreSQL tự tính | 7.2 |
