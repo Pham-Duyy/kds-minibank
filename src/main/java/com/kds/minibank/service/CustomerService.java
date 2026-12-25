@@ -75,13 +75,13 @@ public class CustomerService {
         return RegisterCustomerResponse.of(customer, user.getUsername(), temporaryPassword, expiresAt);
     }
 
-    /** UC-03: khong co ten thi tra toan bo khach hang. */
+    /** UC-03: tim theo ten, khong phan biet hoa thuong va dau; khong co ten thi tra toan bo khach hang. */
     @Transactional(readOnly = true)
     public PageResponse<CustomerResponse> search(String name, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("id"));
         Page<Customer> customers = name == null || name.isBlank()
                 ? customerRepository.findAll(pageable)
-                : customerRepository.findByFullNameContainingIgnoreCase(name.strip(), pageable);
+                : customerRepository.findByFullNameSearchContaining(SearchText.normalize(name.strip()), pageable);
         return PageResponse.from(customers, CustomerResponse::from);
     }
 

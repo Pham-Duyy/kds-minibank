@@ -15,6 +15,7 @@ import com.kds.minibank.repository.AccountRepository;
 import com.kds.minibank.repository.CustomerRepository;
 import com.kds.minibank.service.AccountService;
 import com.kds.minibank.service.CustomerService;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -55,11 +56,31 @@ class CustomerLookupTest {
         assertThat(names(customerService.search(name, 0, 20))).containsExactly("Nguyễn Văn A");
     }
 
-    @Test
-    void search_isAccentSensitive() {
-        customers("Nguyễn Văn A");
+    @ParameterizedTest
+    @ValueSource(strings = {"nguyen", "NGUYEN VAN", "nguyen văn", "Nguyên", "en va"})
+    void search_ignoresAccents(String name) {
+        customers("Nguyễn Văn A", "Trần Thị B", "Nguyen Van C");
 
-        assertThat(customerService.search("nguyen", 0, 20).items()).isEmpty();
+        assertThat(names(customerService.search(name, 0, 20))).containsExactly("Nguyễn Văn A", "Nguyen Van C");
+    }
+
+    @Test
+    void search_treatsBothFormsOfDAsTheSameLetter() {
+        customers("Đặng Hữu Đạt", "Dang Huu Dat");
+
+        for (String name : List.of("dang", "ĐẶNG", "đat", "Đang Huu")) {
+            assertThat(names(customerService.search(name, 0, 20))).containsExactly("Đặng Hữu Đạt", "Dang Huu Dat");
+        }
+    }
+
+    /** Hai kieu dat dau, va chu voi dau go thanh hai ky tu Unicode rieng (NFD). */
+    @Test
+    void search_ignoresTonePlacementAndUnicodeForm() {
+        customers("Lê Hòa", "Lê Hoà", Normalizer.normalize("Lê Hòa", Normalizer.Form.NFD));
+
+        for (String name : List.of("hòa", "hoà", "hoa", Normalizer.normalize("Hoà", Normalizer.Form.NFD))) {
+            assertThat(customerService.search(name, 0, 20).totalItems()).isEqualTo(3);
+        }
     }
 
     @Test
