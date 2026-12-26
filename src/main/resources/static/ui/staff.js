@@ -10,6 +10,7 @@ import { historyScreen, transactionScreen } from './history.js';
 import { icon } from './icons.js';
 import { messageOf } from './messages.js';
 import { confirmOrder, hasUncertainOrder, uncertainNotice, uncertainScreen } from './money-order.js';
+import { kpi, logsScreen, overviewScreen } from './report.js';
 import { currentScreen, go, load, render, setFlash, show } from './view.js';
 
 const MAX_OPEN_ACCOUNTS = 3;
@@ -31,12 +32,14 @@ export function staffScreen(path, query) {
   const accountId = id(/^\/accounts\/(\d+)$/);
   if (accountId) return historyScreen(accountId, query, accountPanel);
   const statusId = id(/^\/accounts\/(\d+)\/status$/);
-  if (statusId || /^\/staff(\/new)?$/.test(path)) {
+  if (statusId || /^\/(staff(\/new)?|logs)$/.test(path)) {
     if (!isAdmin()) return show('Không có quyền', alertBox(messageOf({ code: 'ACCESS_DENIED' })));
+    if (path === '/logs') return logsScreen(query);
     if (statusId) return accountStatusScreen(statusId, query.get('to'));
     return path === '/staff' ? staffListScreen(query) : createStaffScreen();
   }
-  return customersScreen(query);
+  // Trang chinh cua ADMIN la Tong quan, cua TELLER la danh sach khach hang
+  return isAdmin() && !/^\/customers$/.test(path) ? overviewScreen() : customersScreen(query);
 }
 
 /** Cac API tao moi khong co Idempotency-Key: khong biet ket qua thi noi ro cach kiem tra, khong tu gui lai. */
@@ -88,9 +91,6 @@ async function openByNumber(digits) {
   go(`#/customers/${result.items[0].id}`);
 }
 
-const kpi = (name, label, value, note) => h('div', { class: 'card kpi' }, h('span', { class: 'kpi-icon' }, icon(name)),
-  h('div', {}, h('p', { class: 'kpi-label' }, label), h('p', { class: 'kpi-value num' }, value), h('p', { class: 'hint' }, note)));
-
 /** Gio het han doc tu token, chi de hien thi; het phien hay chua do backend quyet dinh. */
 function sessionEnd() {
   const payload = session().token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -126,7 +126,7 @@ function customersScreen(query) {
     const showAll = h('button', {
       class: 'btn', type: 'button', onclick() {
         search.name = '';
-        go('#/');
+        go('#/customers');
       },
     }, 'Xem tất cả');
     const results = h('div', { class: 'results' },
@@ -140,7 +140,7 @@ function customersScreen(query) {
             h('span', { class: 'entry-amount num' }, h('span', {}, `Sinh ${plainDate(c.dateOfBirth)}`),
               h('span', {}, `CCCD ••••${c.idNumber.slice(-4)}`)),
             h('span', { class: 'entry-more' }, h('span', {}, 'Xem chi tiết'), icon('arrowRight')))))),
-      pager(page, result.totalPages, (p) => `#/?page=${p}`));
+      pager(page, result.totalPages, (p) => `#/customers?page=${p}`));
     show('Khách hàng', uncertainNotice(), customerKpis(result.totalItems),
       h('section', { class: 'card' },
         h('form', {
@@ -151,7 +151,7 @@ function customersScreen(query) {
             const digits = name.value.replace(/\s/g, '');
             if (!/^\d+$/.test(digits)) {
               search.name = name.value.trim();
-              go('#/');
+              go('#/customers');
               return;
             }
             // Danh sach cua lan tim ten truoc de bi nham la ket qua cua so vua nhap
@@ -198,7 +198,7 @@ function registerScreen() {
       'Chưa rõ khách đã được đăng ký hay chưa. Hãy tìm khách theo CCCD trước khi gửi lại; nếu đã có thì cấp lại mật khẩu tạm.');
     await passwordDialog('Đã đăng ký khách hàng', created);
     if (mine === currentScreen()) go(`#/customers/${created.id}`);
-  })), h('a', { class: 'back', href: '#/' }, 'Về danh sách khách hàng'));
+  })), h('a', { class: 'back', href: '#/customers' }, 'Về danh sách khách hàng'));
 }
 
 function customerDetailScreen(customerId) {
@@ -218,7 +218,7 @@ function customerDetailScreen(customerId) {
         : h('ul', { class: 'accounts' }, accounts.map((account) => accountCard(account, {
           actions: h('a', { class: 'btn', href: `#/accounts/${account.id}` }, account.status === 'CLOSED' ? 'Xem lịch sử' : 'Xem và giao dịch'),
         }))))),
-      h('a', { class: 'back', href: '#/' }, 'Về danh sách khách hàng'));
+      h('a', { class: 'back', href: '#/customers' }, 'Về danh sách khách hàng'));
   });
 }
 

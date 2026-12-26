@@ -96,7 +96,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/change-password").authenticated()
                         .requestMatchers("/customers/**").hasAnyRole(staff)
-                        .requestMatchers("/staff/**").hasRole(ADMIN.name())
+                        .requestMatchers("/staff/**", "/reports/**", "/account-status-logs/**").hasRole(ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/accounts").hasRole(CUSTOMER.name())
                         .requestMatchers(HttpMethod.POST, "/accounts", "/accounts/{id}/deposits",
                                 "/accounts/{id}/withdrawals").hasAnyRole(staff)

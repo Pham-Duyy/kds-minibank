@@ -100,6 +100,10 @@ export const api = {
   changeAccountStatus: (accountId, status, reason) =>
     call('PATCH', `/accounts/${id(accountId)}`, { body: { status, reason } }),
 
+  overview: (days) => call('GET', `/reports/overview?days=${days}`),
+  statusLogs: (month, page, size = 20) =>
+    call('GET', `/account-status-logs?${new URLSearchParams({ ...(month && { month }), page, size })}`),
+
   staff: (page) => call('GET', `/staff?page=${page}&size=20`),
   createStaff: (body) => call('POST', '/staff', { body }),
   changeStaffStatus: (staffId, status) => call('PATCH', `/staff/${id(staffId)}`, { body: { status } }),
