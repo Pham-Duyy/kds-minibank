@@ -1,7 +1,7 @@
 # CLAUDE.md — Quy ước kỹ thuật & Quy trình phát triển MiniBank
 
 > **Nguồn sự thật duy nhất (Single Source of Truth):**
-> - Nghiệp vụ, Use Case (`UC-01`–`UC-21`), Quy tắc (`BR-01`–`BR-20`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v3.6).
+> - Nghiệp vụ, Use Case (`UC-01`–`UC-23`), Quy tắc (`BR-01`–`BR-20`), Mô hình dữ liệu & Mã lỗi: đọc **[docs/srs.md](docs/srs.md)** (SRS v3.7).
 > - Chi tiết payload API bổ sung: xem **[docs/api-design.md](docs/api-design.md)**.
 > - Không tự đoán nghiệp vụ ngoài SRS; nếu có điểm chưa rõ, dừng lại hỏi user.
 
@@ -39,6 +39,7 @@
 6. **Xác thực & phân quyền:**
    - Vai trò (SRS 2.3) khai báo ở `SecurityConfig`; thêm API mới phải thêm vai trò ở đó **và** ở bảng trong `AuthorizationTest`.
    - Quyền sở hữu kiểm tra ở `Service`: xem dữ liệu dùng `AccountAccessGuard`, chuyển tiền dùng `TransferService`. Không tồn tại và không phải của mình phải trả cùng một lỗi.
+   - Tên khách trả cho khách khác (`UC-22`, `UC-23`) phải qua `NameMasker`; **cấm** kèm trạng thái tài khoản, email hay số dư.
    - `Service` lấy người gọi qua `CurrentUserProvider` (đọc từ JWT), không đụng tới `SecurityContext`.
    - Nhân viên bị khóa (`BR-20`) bị chặn ở `SecurityConfig`: mỗi request của `TELLER` hỏi lại trạng thái trong database. Chỉ tạo và khóa được `TELLER`; **cấm** tạo thêm `ADMIN` qua API.
    - `JWT_SECRET` đọc từ biến môi trường, ít nhất 32 byte; thiếu thì ứng dụng không khởi động.
@@ -48,7 +49,7 @@
    - Tài khoản `ADMIN` (và `TELLER` ở profile `dev`) khởi tạo bằng code Java lúc app start từ biến môi trường (`MINIBANK_ADMIN_*`, `MINIBANK_TELLER_*`), `temp_password_expires_at = NULL`.
    - `ADMIN` quên mật khẩu: cấp lại bằng lệnh `--reset-admin-password` trên máy chủ (`AdminPasswordResetRunner`, SRS 5.10). **Cấm** thêm API cho việc này; mật khẩu tạm in thẳng ra màn hình, không qua log.
 8. **Giao diện web** (`src/main/resources/static/`, SRS 5.15): HTML/CSS/JavaScript thuần, không có bước build.
-   - Module trong `ui/`: `app.js` (phiên, chọn màn hình), `view.js` (khung trang, điều hướng), `dom.js` (`h()`, form, hộp thoại), `icons.js` (icon SVG bằng `createElementNS`), `account-card.js` (thẻ tài khoản, ẩn số dư, sao chép số tài khoản), `money-order.js` (gửi và thử lại lệnh tiền), `history.js`, `customer.js`, `staff.js`, `report.js` (Tổng quan, Nhật ký của `ADMIN`), `chart.js` (biểu đồ cột SVG). Thêm file mới thì thêm vào `WebUiTest`.
+   - Module trong `ui/`: `app.js` (phiên, chọn màn hình), `view.js` (khung trang, điều hướng), `dom.js` (`h()`, form, hộp thoại), `icons.js` (icon SVG bằng `createElementNS`), `account-card.js` (thẻ tài khoản, ẩn số dư, sao chép số tài khoản), `money-order.js` (gửi và thử lại lệnh tiền), `history.js`, `customer.js`, `recipients.js` (tra tên, danh bạ người nhận), `staff.js`, `report.js` (Tổng quan, Nhật ký của `ADMIN`), `chart.js` (biểu đồ cột SVG). Thêm file mới thì thêm vào `WebUiTest`.
    - Dữ liệu chỉ hiển thị qua hàm `h()` (text node). **Cấm** `innerHTML`, script hay style viết thẳng trong HTML, và tài nguyên từ trang khác (font Inter nằm trong `ui/fonts/`): CSP trong `SecurityConfig` sẽ chặn.
    - Số dư trên màn hình của khách phải hiện qua `balanceText()` hoặc `withBalance()`, để nút ẩn số dư có tác dụng.
    - Chỉ `/`, `/index.html`, `/ui/**` mở không cần đăng nhập. **Cấm** đặt API dưới `/ui`.

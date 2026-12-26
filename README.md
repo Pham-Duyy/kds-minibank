@@ -102,7 +102,7 @@ Mở `http://localhost:8080` bằng trình duyệt. Mỗi vai trò thấy màn h
 
 | Vai trò | Dùng được |
 | :--- | :--- |
-| Khách hàng | Xem tài khoản, lịch sử giao dịch, chuyển tiền |
+| Khách hàng | Xem tài khoản, lịch sử giao dịch, chuyển tiền có hiện tên người nhận, danh bạ người nhận |
 | Giao dịch viên | Tìm và đăng ký khách, mở tài khoản, nạp, rút tiền, cấp lại mật khẩu tạm cho khách |
 | `ADMIN` | Như giao dịch viên, thêm trang tổng quan, nhật ký tài khoản, khóa, mở khóa, đóng tài khoản và quản lý giao dịch viên |
 

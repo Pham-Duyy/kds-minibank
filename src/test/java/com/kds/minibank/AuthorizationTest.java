@@ -65,7 +65,11 @@ class AuthorizationTest {
             Map.entry("PATCH /staff/{id}", Set.of(ADMIN)),
             Map.entry("POST /staff/{id}/reset-password", Set.of(ADMIN)),
             Map.entry("GET /reports/overview", Set.of(ADMIN)),
-            Map.entry("GET /account-status-logs", Set.of(ADMIN)));
+            Map.entry("GET /account-status-logs", Set.of(ADMIN)),
+            Map.entry("GET /recipients/lookup", Set.of(CUSTOMER)),
+            Map.entry("GET /recipients", Set.of(CUSTOMER)),
+            Map.entry("POST /recipients", Set.of(CUSTOMER)),
+            Map.entry("DELETE /recipients/{id}", Set.of(CUSTOMER)));
 
     @Autowired
     MockMvc mockMvc;

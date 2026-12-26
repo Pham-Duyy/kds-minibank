@@ -47,7 +47,7 @@ class WebUiTest {
     @ValueSource(strings = {"app.js|text/javascript", "api.js|text/javascript", "messages.js|text/javascript",
             "dom.js|text/javascript", "view.js|text/javascript", "money-order.js|text/javascript",
             "history.js|text/javascript", "customer.js|text/javascript", "staff.js|text/javascript",
-            "icons.js|text/javascript", "chart.js|text/javascript", "report.js|text/javascript",
+            "icons.js|text/javascript", "chart.js|text/javascript", "report.js|text/javascript", "recipients.js|text/javascript",
             "account-card.js|text/javascript", "style.css|text/css", "favicon.svg|image/svg+xml",
             "fonts/inter-latin.woff2|font/woff2", "fonts/inter-vietnamese.woff2|font/woff2"})
     void assetsOpenWithoutLogin(String asset) throws Exception {
@@ -110,7 +110,7 @@ class WebUiTest {
     void scriptsNeverTurnTextIntoHtml() throws IOException {
         for (String file : new String[] {"app.js", "api.js", "messages.js", "dom.js", "view.js",
                 "money-order.js", "history.js", "customer.js", "staff.js", "icons.js", "account-card.js",
-                "chart.js", "report.js"}) {
+                "chart.js", "report.js", "recipients.js"}) {
             assertThat(Files.readString(STATIC.resolve("ui").resolve(file)))
                     .doesNotContain("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(");
         }
