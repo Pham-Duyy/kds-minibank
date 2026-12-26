@@ -3,6 +3,7 @@ import { balanceText } from './account-card.js';
 import { api, pendingOrder, savePendingOrder, session } from './api.js';
 import { alertBox, confirmDialog, dateTime, details, form, h, money } from './dom.js';
 import { messageOf } from './messages.js';
+import { saveRecipientPanel } from './recipients.js';
 import { currentScreen, go, show } from './view.js';
 
 const KINDS = {
@@ -55,6 +56,7 @@ function successScreen(result, order) {
     h('p', { class: 'detail-amount num' }, money(result.amount)),
     details([...order.rows, ['Số dư sau giao dịch', balanceText(result.balanceAfter), true],
       ['Thời gian', dateTime(result.createdAt), true], ['Mã giao dịch', String(result.transactionId), true]]),
+    order.kind === 'transfer' && saveRecipientPanel(order.body.toAccountNumber),
     h('div', { class: 'actions' }, h('a', { class: 'btn btn-primary', href: order.back.href }, order.back.text),
       h('button', { class: 'btn', type: 'button', onclick: () => go(order.again) }, KINDS[order.kind].again))));
 }

@@ -101,6 +101,17 @@ input:focus, select:focus { border-color: var(--action); }
 .amount-preview { font-size: 1.25rem; font-weight: 700; color: var(--brand); }
 .amount-preview:empty { display: none; }
 .narrow > * + * { margin-top: 16px; }
+.recipient { display: grid; gap: 8px; }
+.recipient .btn { justify-self: start; }
+.recipient-name { display: flex; align-items: center; gap: 6px; color: var(--muted); overflow-wrap: anywhere; }
+.recipient-name:empty, .save-recipient:empty { display: none; }
+.recipient-name .icon { color: var(--ok); }
+.recipient-name strong { color: var(--text); }
+.bad { color: var(--bad); }
+.picker { display: grid; gap: 4px; max-height: min(420px, 55vh); overflow-y: auto; }
+.picker-item { display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.picker-item:hover { background: var(--soft); }
+.picker-item:focus-visible { outline-offset: -3px; }
 
 .alert { padding: 12px 14px; border-radius: 10px; border: 1px solid; overflow-wrap: anywhere; }
 .alert-error { color: var(--bad); background: var(--bad-soft); border-color: #fecaca; }

@@ -53,7 +53,8 @@ async function call(method, path, { body, headers = {} } = {}) {
   let data;
   try {
     response = await fetch(path, init);
-    data = await response.json();
+    // 204: thanh cong va khong co noi dung
+    data = response.status === 204 ? null : await response.json();
   } catch {
     // Mat mang, qua gio, hoac dut giua chung khi dang doc ket qua
     throw new ApiError('NETWORK', true);
@@ -88,6 +89,12 @@ export const api = {
   transaction: (transactionId) => call('GET', `/transactions/${id(transactionId)}`),
   /** Nap, rut, chuyen tien. */
   order: (path, key, body) => call('POST', path, { body, headers: { 'Idempotency-Key': key } }),
+
+  lookupRecipient: (number) => call('GET', `/recipients/lookup?${new URLSearchParams({ accountNumber: number })}`),
+  recipients: (page) => call('GET', `/recipients?page=${page}&size=20`),
+  allRecipients: () => allPages('/recipients'),
+  saveRecipient: (number, nickname) => call('POST', '/recipients', { body: { accountNumber: number, nickname } }),
+  deleteRecipient: (recipientId) => call('DELETE', `/recipients/${id(recipientId)}`),
 
   customers: (name, page) => call('GET', `/customers?${new URLSearchParams({ ...(name && { name }), page, size: 20 })}`),
   /** body: { accountNumber } hoac { idNumber }; gui trong body de CCCD khong nam tren URL. */

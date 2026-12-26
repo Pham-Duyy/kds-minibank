@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 3.6 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
+| **Phiên bản** | 3.7 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -47,6 +47,7 @@
 | 3.4 | 25/12/2026 | Phạm Khương Duy | UC-03: tìm khách theo tên không cần gõ dấu. Chi tiết ở mục 12.24 |
 | 3.5 | 25/12/2026 | Phạm Khương Duy | Nâng cấp giao diện web: thẻ tài khoản, giao dịch gần đây, ẩn số dư. Chi tiết ở mục 12.25 |
 | 3.6 | 25/12/2026 | Phạm Khương Duy | Thêm trang tổng quan (UC-20) và nhật ký tài khoản (UC-21) cho `ADMIN`. Chi tiết ở mục 12.26 |
+| 3.7 | 26/12/2026 | Phạm Khương Duy | Hiện tên người nhận khi chuyển tiền (UC-22), danh bạ người nhận (UC-23). Chi tiết ở mục 12.27 |
 
 ---
 
@@ -92,7 +93,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.6" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.7" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
 
 ### 1.4. Thuật ngữ
 
@@ -148,6 +149,7 @@ MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý kh
 | Cấp lại mật khẩu tạm cho khách | ✗ | ✓ | ✓ |
 | Quản lý giao dịch viên (tạo, xem, khóa, mở khóa, cấp lại mật khẩu) | ✗ | ✗ | ✓ |
 | Xem số liệu tổng quan, nhật ký khóa, mở khóa, đóng tài khoản | ✗ | ✗ | ✓ |
+| Tra tên người nhận, quản lý danh bạ người nhận của mình | ✓ | ✗ | ✗ |
 
 Bảng này là **nguồn duy nhất** về phân quyền. Cột "Tác nhân" ở mục 4, mục 5 và cột "Vai trò" ở mục 8.2 phải khớp với bảng này.
 
@@ -263,6 +265,8 @@ Mức ưu tiên: **Must** = bắt buộc trong bản phát hành 1.0; **Should**
 | UC-19 | Xem các tài khoản của tôi | CUSTOMER | Sau 1.0 | `GET /accounts` |
 | UC-20 | Xem số liệu tổng quan | ADMIN | Sau 1.0 | `GET /reports/overview` |
 | UC-21 | Xem nhật ký tài khoản | ADMIN | Sau 1.0 | `GET /account-status-logs` |
+| UC-22 | Tra tên người nhận | CUSTOMER | Sau 1.0 | `GET /recipients/lookup` |
+| UC-23 | Xem, lưu, xóa người nhận trong danh bạ | CUSTOMER | Sau 1.0 | `GET`, `POST /recipients`, `DELETE /recipients/{id}` |
 
 ---
 
@@ -483,7 +487,7 @@ Chỉ `ADMIN` dùng được, và chỉ quản lý vai trò `TELLER`. Mã của 
 
 | Vai trò | Màn hình |
 | :--- | :--- |
-| `CUSTOMER` | Trang chính gồm tổng số dư, thẻ tài khoản, chuyển tiền nhanh, giao dịch gần đây; màn hình chuyển tiền |
+| `CUSTOMER` | Trang chính gồm tổng số dư, thẻ tài khoản, chuyển tiền nhanh, giao dịch gần đây; màn hình chuyển tiền; danh bạ người nhận |
 | `TELLER`, `ADMIN` | Tìm, đăng ký khách hàng; chi tiết khách; mở tài khoản; nạp, rút tiền; cấp lại mật khẩu tạm cho khách |
 | Chỉ `ADMIN` | Trang chính là Tổng quan (UC-20) và nhật ký tài khoản (UC-21); khóa, mở khóa, đóng tài khoản; quản lý giao dịch viên |
 
@@ -494,14 +498,14 @@ Giao diện chỉ ẩn chức năng không dùng được; quyền luôn do API 
 - **Giao dịch gần đây:** 5 giao dịch mới nhất, trộn từ các tài khoản chưa đóng của khách. Phần này lỗi thì số dư vẫn hiện.
 - **Ẩn số dư** (chỉ `CUSTOMER`): mặc định hiện. Nút ở tổng số dư áp dụng cho mọi số dư; nút trên thẻ chỉ đổi tạm thẻ đó. Lựa chọn nhớ trong tab, xóa khi đăng xuất. Số tiền giao dịch không bị ẩn.
 - **Chọn nhanh số tiền:** nút 100.000, 500.000, 1.000.000, 5.000.000 thay số đang nhập, không cộng dồn.
-- **Chuyển tiền:** có bước xác nhận số tài khoản nhận và số tiền, kể cả khi chuyển nhanh từ trang chính. Không hiện tên người nhận, vì API không cung cấp.
+- **Chuyển tiền:** tra tên người nhận khi nhập đủ 10 chữ số, hoặc chọn từ danh bạ. Có bước xác nhận tên (đã che), số tài khoản nhận và số tiền, kể cả khi chuyển nhanh từ trang chính; chưa tra được tên thì chưa sang bước xác nhận. Chuyển xong có nút lưu người nhận nếu chưa có trong danh bạ.
 - **Nạp, rút tiền:** có bước xác nhận tên khách, số tài khoản và số tiền.
 - **Mật khẩu tạm** (UC-02, UC-14, UC-15, UC-18): hiện một lần trong hộp thoại, chỉ đóng bằng nút xác nhận đã lưu; không lưu ở trình duyệt.
 - **Tìm khách hàng:** một ô chung; 10 chữ số là số tài khoản, 12 chữ số là CCCD, còn lại là họ tên. Tìm theo số thì mở thẳng trang của khách; số đã nhập không được lưu lại.
 - **Tổng quan đầu trang Khách hàng:** số khách (hoặc số khách tìm thấy), giờ hết phiên, nút đăng ký khách; `ADMIN` có thêm số giao dịch viên. Số giao dịch viên lỗi thì phần còn lại vẫn dùng được.
 - **Danh sách khách hàng:** chỉ hiện 4 số cuối CCCD; trang chi tiết hiện đủ.
 - **Mất kết nối khi nạp, rút, chuyển tiền:** giao diện báo chưa rõ kết quả và chặn tạo lệnh mới. Thử lại dùng đúng `Idempotency-Key` cũ nên tiền chỉ được tính một lần (`BR-08`). Lệnh còn được giữ khi tải lại trang hoặc khi phải đăng nhập lại.
-- **Mất kết nối khi đăng ký khách, mở tài khoản, tạo giao dịch viên:** các API này không có `Idempotency-Key`, nên giao diện không tự gửi lại mà hướng dẫn kiểm tra danh sách trước.
+- **Mất kết nối khi đăng ký khách, mở tài khoản, tạo giao dịch viên, lưu người nhận:** các API này không có `Idempotency-Key`, nên giao diện không tự gửi lại mà hướng dẫn kiểm tra danh sách trước.
 - **Chống chèn mã:** dữ liệu luôn hiện dưới dạng chữ; `Content-Security-Policy` chỉ cho dùng script, CSS và font của chính ứng dụng.
 
 ### 5.16. UC-20, UC-21 · Tổng quan và nhật ký tài khoản
@@ -517,6 +521,24 @@ Chỉ `ADMIN` dùng được; vai trò khác nhận `403 ACCESS_DENIED`. Cả ha
 **UC-21 · Xem nhật ký tài khoản.** Trả các lần khóa, mở khóa, đóng tài khoản đã ghi theo `BR-13`: thời điểm, số tài khoản, tên khách, trạng thái cũ và mới, lý do, tên đăng nhập của người thực hiện. Mới nhất ở trên (theo `id`), phân trang; lọc theo tháng bằng `month` như UC-09. Không có việc khóa giao dịch viên, vì hệ thống chưa lưu nhật ký cho việc đó.
 
 **Trên giao diện:** trang Tổng quan có thẻ số liệu, biểu đồ cột theo ngày kèm bảng số liệu, và 5 dòng nhật ký mới nhất. Phần nào tải lỗi thì chỉ phần đó báo lỗi. Số liệu không tự làm mới.
+
+### 5.17. UC-22, UC-23 · Tra tên và danh bạ người nhận
+Chỉ `CUSTOMER` dùng được; nhân viên nhận `403 ACCESS_DENIED`.
+
+**UC-22 · Tra tên người nhận.** Khách gửi số tài khoản (10 chữ số), hệ thống trả số tài khoản và **tên đã che** của chủ tài khoản.
+
+- **Che tên:** giữ nguyên từ cuối, các từ trước chỉ còn chữ cái đầu: `Nguyễn Văn An` thành `N. V. An`. Số tài khoản tăng dần nên dễ đoán; trả tên đầy đủ thì ai có tài khoản cũng lấy được danh sách khách hàng.
+- **Không báo trạng thái:** tài khoản bị khóa hoặc đã đóng vẫn trả kết quả như bình thường, cùng lý do với `ACCOUNT_NOT_ACTIVE` ở mục 5.1.
+- **Ngoại lệ:** sai định dạng → `400 VALIDATION_ERROR`; không có tài khoản → `404 DESTINATION_ACCOUNT_NOT_FOUND`.
+
+UC-22 chỉ để khách kiểm tra. UC-08 không đổi và không yêu cầu đã tra tên.
+
+**UC-23 · Danh bạ người nhận.** Mỗi khách có một danh bạ riêng, xác định từ token.
+
+- **Xem:** phân trang, xếp theo tên gợi nhớ. Mỗi người gồm số tài khoản, tên đã che, tên gợi nhớ.
+- **Lưu:** gửi số tài khoản và tên gợi nhớ (1 đến 50 ký tự, bỏ khoảng trắng hai đầu). Không có tài khoản → `404 DESTINATION_ACCOUNT_NOT_FOUND`; đã có trong danh bạ → `409 RECIPIENT_EXISTS`, kể cả khi hai yêu cầu đến cùng lúc.
+- **Xóa:** xóa hẳn, vì đây không phải dữ liệu sổ cái; trả `204`. Không tồn tại hoặc thuộc danh bạ của khách khác → `404 RECIPIENT_NOT_FOUND`.
+- Chưa có chức năng sửa tên gợi nhớ: xóa rồi lưu lại.
 
 ---
 
@@ -561,6 +583,8 @@ Lịch sử giao dịch được **lưu vô thời hạn** (Q6): không xóa `AC
 Quan hệ giữa các bảng:
 - `CUSTOMER` (1) — (0..1) `APP_USER` (`customer_id`, NULL với nhân viên)
 - `CUSTOMER` (1) — (0..n) `ACCOUNT`
+- `CUSTOMER` (1) — (0..n) `SAVED_RECIPIENT` (chủ danh bạ)
+- `ACCOUNT` (1) — (0..n) `SAVED_RECIPIENT` (tài khoản nhận)
 - `ACCOUNT` (1) — (n) `ACCOUNT_STATUS_LOG`
 - `ACCOUNT` (1) — (n) `ACCOUNT_ENTRY`
 - `ACCOUNT` — `ACCOUNT_TRANSACTION` (`from_account_id` nguồn, `to_account_id` đích)
@@ -646,6 +670,17 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `changed_by` | `BIGINT` | FK → APP_USER, NOT NULL | Người đổi |
 | `changed_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm đổi |
 
+#### Bảng `SAVED_RECIPIENT`
+| Cột | Kiểu | Ràng buộc | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | PK, tự tăng | Mã người nhận |
+| `customer_id` | `BIGINT` | FK → CUSTOMER, NOT NULL | Chủ danh bạ |
+| `account_id` | `BIGINT` | FK → ACCOUNT, NOT NULL | Tài khoản nhận |
+| `nickname` | `VARCHAR(50)` | NOT NULL | Tên gợi nhớ do chủ danh bạ đặt |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | Thời điểm lưu |
+
+Ràng buộc: `UNIQUE (customer_id, account_id)`, đồng thời là index để lấy danh bạ của một khách.
+
 ### 7.3. Index
 
 | Bảng | Index | Phục vụ |
@@ -694,6 +729,10 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `POST` | `/staff/{id}/reset-password` | ADMIN | `200` |
 | `GET` | `/reports/overview?days=` | ADMIN | `200` |
 | `GET` | `/account-status-logs?month=&page=&size=` | ADMIN | `200` |
+| `GET` | `/recipients/lookup?accountNumber=` | CUSTOMER | `200` |
+| `GET` | `/recipients?page=&size=` | CUSTOMER (của mình) | `200` |
+| `POST` | `/recipients` | CUSTOMER | `201` |
+| `DELETE` | `/recipients/{id}` | CUSTOMER (của mình) | `204` |
 
 ### 8.3. Ví dụ: chuyển tiền
 
@@ -761,6 +800,7 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 | `ACCOUNT_NOT_FOUND` | 404 | Tài khoản không tồn tại (UC-05, UC-09: chỉ trả cho `TELLER`, `ADMIN`) |
 | `TRANSACTION_NOT_FOUND` | 404 | Giao dịch không tồn tại (UC-10, chỉ trả cho `TELLER`, `ADMIN`) |
 | `DESTINATION_ACCOUNT_NOT_FOUND` | 404 | Không có tài khoản đích với số tài khoản đã gửi. Tài khoản nguồn không tồn tại trả 403, không trả 404 |
+| `RECIPIENT_NOT_FOUND` | 404 | Người nhận không có trong danh bạ của khách, gồm cả người nhận của khách khác |
 | `RESOURCE_NOT_FOUND` | 404 | Đường dẫn (URL) không tồn tại |
 | `METHOD_NOT_ALLOWED` | 405 | Đường dẫn có tồn tại nhưng không hỗ trợ HTTP method này |
 | `NOT_ACCEPTABLE` | 406 | Server không trả được định dạng mà client yêu cầu qua header `Accept` |
@@ -774,10 +814,11 @@ Cách chọn status: lỗi do **người gọi gửi sai** (sai định dạng, 
 | `ACCOUNT_LIMIT_REACHED` | 409 | Khách đã có đủ 3 tài khoản |
 | `INVALID_STATUS_TRANSITION` | 409 | Chuyển trạng thái tài khoản hoặc giao dịch viên không hợp lệ |
 | `ACCOUNT_BALANCE_NOT_ZERO` | 409 | Đóng tài khoản khi còn tiền |
+| `RECIPIENT_EXISTS` | 409 | Tài khoản đã có trong danh bạ của khách |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Client gửi `Content-Type` mà server không hỗ trợ (không phải `application/json`) |
 | `INTERNAL_ERROR` | 500 | Lỗi không lường trước; chỉ trả thông báo chung, ghi chi tiết vào log |
 
-> **Lỗi trùng do yêu cầu đồng thời:** khi ràng buộc `UNIQUE` trong database chặn một yêu cầu (email, số giấy tờ, idempotency key), `GlobalExceptionHandler` đổi lỗi đó thành mã 409 tương ứng. Không bao giờ để thành 500.
+> **Lỗi trùng do yêu cầu đồng thời:** khi ràng buộc `UNIQUE` trong database chặn một yêu cầu (email, số giấy tờ, người nhận trong danh bạ, idempotency key), `GlobalExceptionHandler` đổi lỗi đó thành mã 409 tương ứng. Không bao giờ để thành 500.
 
 ---
 
@@ -1104,3 +1145,15 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 5 | Nhật ký gồm những gì | Khóa, mở khóa, đóng tài khoản; không có khóa giao dịch viên | 5.16 |
 | 6 | Trang chính của `ADMIN` | Tổng quan; `TELLER` vẫn vào danh sách khách hàng | 5.15 |
 | 7 | Thống kê theo ngày phải đọc cả bảng giao dịch | Thêm index `(created_at)` (migration V8) | 7.3 |
+
+### 12.27. Phiên bản 3.7 (khi làm tên và danh bạ người nhận)
+
+| # | Vấn đề ở bản 3.6 | Đã chốt ở bản 3.7 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Khách không biết đang chuyển cho ai | Hiện tên người nhận đã che, thay cho quyết định số 6 ở mục 12.20 | 5.15, 5.17 |
+| 2 | Tài khoản nhận bị khóa hoặc đã đóng | Vẫn trả tên, không báo trạng thái | 5.17 |
+| 3 | Chưa tra được tên thì có chuyển được không | Giao diện không cho sang bước xác nhận; API chuyển tiền không đổi | 5.15, 5.17 |
+| 4 | Danh bạ lưu gì | Tài khoản nhận và tên gợi nhớ, riêng từng khách (migration V9) | 5.17, 7.2 |
+| 5 | Lưu trùng một tài khoản | `409 RECIPIENT_EXISTS`, có `UNIQUE` trong database | 5.17, 8.4 |
+| 6 | Sửa tên gợi nhớ | Chưa làm; xóa rồi lưu lại | 5.17 |
+| 7 | Xóa người nhận | Xóa hẳn; của khách khác thì trả `404` như không tồn tại | 5.17, 8.4 |

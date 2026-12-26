@@ -1,4 +1,4 @@
-// Man hinh cua CUSTOMER: tai khoan cua toi (UC-19) va chuyen tien (UC-08).
+// Man hinh cua CUSTOMER: tai khoan cua toi (UC-19) va chuyen tien (UC-08). Danh ba nam o recipients.js.
 import { accountCard, allBalancesButton, balanceText, withBalance } from './account-card.js';
 import { api } from './api.js';
 import {
@@ -7,7 +7,8 @@ import {
 import { entryRow, historyScreen, transactionScreen } from './history.js';
 import { messageOf } from './messages.js';
 import { confirmOrder, hasUncertainOrder, uncertainNotice, uncertainScreen } from './money-order.js';
-import { load, show } from './view.js';
+import { recipientField, recipientsScreen } from './recipients.js';
+import { currentScreen, load, show } from './view.js';
 
 const RECENT = 5;
 const activeOnly = (accounts) => accounts.filter((a) => a.status === 'ACTIVE');
@@ -18,8 +19,9 @@ export function customerScreen(path, query) {
   if (/^\/(transfer|order)$/.test(path) && hasUncertainOrder()) return uncertainScreen();
   if (path === '/transfer') {
     return load('Chuyển tiền', api.myAccounts, (accounts) => transferForm(activeOnly(accounts),
-      { fromAccountId: Number(query.get('from')) }));
+      { fromAccountId: Number(query.get('from')), toAccountNumber: query.get('to') }));
   }
+  if (path === '/recipients') return recipientsScreen(query);
   return accountsScreen();
 }
 
@@ -91,23 +93,26 @@ function transferFields(accounts, draft) {
   const from = h('select', { id: 'from' }, accounts.map((a) => withBalance(
     h('option', { value: a.id, selected: a.id === draft.fromAccountId }), a.balance,
     (balance) => `${accountNumber(a.accountNumber)} · ${balance}`)));
-  const to = h('input', { id: 'to', class: 'num', inputmode: 'numeric', autocomplete: 'off', value: draft.toAccountNumber || '' });
+  const to = recipientField(draft.toAccountNumber, true);
   const amount = amountField(draft.amount, 'Miễn phí. Tối đa 50.000.000 ₫ mỗi ngày từ một tài khoản.');
   const description = h('input', { id: 'description', maxlength: 255, autocomplete: 'off', value: draft.description || '' });
   return form([
     field('Từ tài khoản', from),
-    field('Số tài khoản nhận', to, '10 chữ số, tài khoản MiniBank.'),
+    to.node,
     ...amount.nodes,
     field('Nội dung (không bắt buộc)', description),
   ], 'Tiếp tục', async () => {
     const source = accounts.find((a) => a.id === Number(from.value));
-    const number = to.value.replace(/\s/g, '');
+    const text = description.value.trim() || null;
+    const mine = currentScreen();
     const value = parseAmount(amount.input.value);
-    if (!/^\d{10}$/.test(number)) throw invalid('Số tài khoản nhận phải có đúng 10 chữ số.');
+    const { number, maskedName } = await to.resolve();
+    // Khach da sang man hinh khac trong luc tra ten
+    if (mine !== currentScreen()) return;
     if (number === source.accountNumber) throw invalid(messageOf({ code: 'SAME_ACCOUNT_TRANSFER' }));
     if (!value) throw invalid(AMOUNT_ERROR);
     const body = {
-      fromAccountId: source.id, toAccountNumber: number, amount: value, description: description.value.trim() || null,
+      fromAccountId: source.id, toAccountNumber: number, amount: value, description: text,
     };
     // Tu trang chinh thi doi dia chi, de link ve "#/" sau khi xong van chuyen duoc man hinh
     if (!location.hash.startsWith('#/transfer')) window.history.pushState(null, '', '#/transfer');
@@ -116,11 +121,12 @@ function transferFields(accounts, draft) {
       back: { href: '#/', text: 'Về danh sách tài khoản' },
       rows: [
         ['Từ tài khoản', accountNumber(source.accountNumber), true],
+        ['Người nhận', maskedName],
         ['Đến tài khoản', accountNumber(number), true],
         body.description && ['Nội dung', body.description],
         ['Phí', 'Miễn phí'],
       ].filter(Boolean),
-    }, 'MiniBank không hiện tên người nhận. Hãy kiểm tra kỹ số tài khoản, vì chuyển xong không tự hủy được.',
+    }, 'Hãy kiểm tra tên và số tài khoản người nhận, vì chuyển xong không tự hủy được.',
     (e) => transferForm(accounts, body, e));
   });
 }

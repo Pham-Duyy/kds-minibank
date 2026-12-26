@@ -48,6 +48,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     build(HttpStatus.CONFLICT, ErrorCode.EMAIL_ALREADY_EXISTS.name(), "Email da duoc su dung");
             case "uk_customer_id_number" ->
                     build(HttpStatus.CONFLICT, ErrorCode.ID_NUMBER_ALREADY_EXISTS.name(), "So giay to da duoc su dung");
+            case "uk_saved_recipient_customer_account" ->
+                    build(HttpStatus.CONFLICT, ErrorCode.RECIPIENT_EXISTS.name(), "Tai khoan nay da co trong danh ba");
             case null, default -> handleUnexpected(e);
         };
     }
@@ -125,10 +127,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case UNAUTHENTICATED, INVALID_CREDENTIALS, TEMP_PASSWORD_EXPIRED, STAFF_DISABLED -> HttpStatus.UNAUTHORIZED;
             case ACCESS_DENIED, PASSWORD_CHANGE_REQUIRED, ACCOUNT_ACCESS_DENIED -> HttpStatus.FORBIDDEN;
             case CUSTOMER_NOT_FOUND, STAFF_NOT_FOUND, ACCOUNT_NOT_FOUND, TRANSACTION_NOT_FOUND,
-                 DESTINATION_ACCOUNT_NOT_FOUND -> HttpStatus.NOT_FOUND;
+                 DESTINATION_ACCOUNT_NOT_FOUND, RECIPIENT_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case EMAIL_ALREADY_EXISTS, USERNAME_ALREADY_EXISTS, ID_NUMBER_ALREADY_EXISTS, IDEMPOTENCY_KEY_REUSED,
                  ACCOUNT_NOT_ACTIVE, INSUFFICIENT_BALANCE, DAILY_LIMIT_EXCEEDED, ACCOUNT_LIMIT_REACHED,
-                 INVALID_STATUS_TRANSITION, ACCOUNT_BALANCE_NOT_ZERO -> HttpStatus.CONFLICT;
+                 INVALID_STATUS_TRANSITION, ACCOUNT_BALANCE_NOT_ZERO, RECIPIENT_EXISTS -> HttpStatus.CONFLICT;
         };
     }
 

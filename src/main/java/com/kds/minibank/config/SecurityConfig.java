@@ -102,6 +102,7 @@ public class SecurityConfig {
                                 "/accounts/{id}/withdrawals").hasAnyRole(staff)
                         .requestMatchers(HttpMethod.PATCH, "/accounts/{id}").hasRole(ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/transfers").hasRole(CUSTOMER.name())
+                        .requestMatchers("/recipients/**").hasRole(CUSTOMER.name())
                         .anyRequest().hasAnyRole(everyone))
                 .oauth2ResourceServer(server -> server
                         .bearerTokenResolver(bearerTokenResolver())

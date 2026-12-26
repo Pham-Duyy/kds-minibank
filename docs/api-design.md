@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v3.6](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v3.7](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -41,6 +41,10 @@ Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 | 21 | Tìm khách hàng theo số tài khoản, CCCD | UC-03 | POST | /customers/search | 200 |
 | 22 | Xem số liệu tổng quan | UC-20 | GET | /reports/overview?days=7 | 200 |
 | 23 | Xem nhật ký tài khoản | UC-21 | GET | /account-status-logs?month=2026-12&page=0&size=20 | 200 |
+| 24 | Tra tên người nhận | UC-22 | GET | /recipients/lookup?accountNumber=1000000002 | 200 |
+| 25 | Xem danh bạ người nhận | UC-23 | GET | /recipients?page=0&size=20 | 200 |
+| 26 | Lưu người nhận | UC-23 | POST | /recipients | 201 |
+| 27 | Xóa người nhận | UC-23 | DELETE | /recipients/{id} | 204 |
 
 ## 3. Chi tiết API
 
@@ -515,6 +519,53 @@ Mỗi phần tử trong `items`:
 `changedBy` là tên đăng nhập của người thực hiện.
 
 Lỗi nghiệp vụ: `VALIDATION_ERROR`
+
+### 3.21. Tra tên người nhận
+
+`GET /recipients/lookup?accountNumber=1000000002` – chỉ `CUSTOMER`.
+
+Response thành công (200):
+
+```json
+{
+  "accountNumber": "1000000002",
+  "maskedName": "N. V. An"
+}
+```
+
+Tài khoản bị khóa hoặc đã đóng trả kết quả giống tài khoản thường.
+
+Lỗi nghiệp vụ: `VALIDATION_ERROR`, `DESTINATION_ACCOUNT_NOT_FOUND`
+
+### 3.22. Danh bạ người nhận
+
+Chỉ `CUSTOMER`, chỉ danh bạ của chính mình.
+
+**Lưu:** `POST /recipients`
+
+```json
+{
+  "accountNumber": "1000000002",
+  "nickname": "Anh An"
+}
+```
+
+Response thành công (201):
+
+```json
+{
+  "id": 1,
+  "accountNumber": "1000000002",
+  "maskedName": "N. V. An",
+  "nickname": "Anh An"
+}
+```
+
+Lỗi nghiệp vụ: `VALIDATION_ERROR`, `DESTINATION_ACCOUNT_NOT_FOUND`, `RECIPIENT_EXISTS`
+
+**Xem:** `GET /recipients?page=0&size=20` trả các phần tử như trên, xếp theo `nickname`, phân trang như mục 3.8.
+
+**Xóa:** `DELETE /recipients/{id}` trả `204`, không có body. Lỗi nghiệp vụ: `RECIPIENT_NOT_FOUND`
 
 ## 4. Định dạng lỗi
 
