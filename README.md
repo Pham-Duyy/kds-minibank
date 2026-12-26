@@ -104,7 +104,7 @@ Mở `http://localhost:8080` bằng trình duyệt. Mỗi vai trò thấy màn h
 | :--- | :--- |
 | Khách hàng | Xem tài khoản, lịch sử giao dịch, chuyển tiền |
 | Giao dịch viên | Tìm và đăng ký khách, mở tài khoản, nạp, rút tiền, cấp lại mật khẩu tạm cho khách |
-| `ADMIN` | Như giao dịch viên, thêm khóa, mở khóa, đóng tài khoản và quản lý giao dịch viên |
+| `ADMIN` | Như giao dịch viên, thêm trang tổng quan, nhật ký tài khoản, khóa, mở khóa, đóng tài khoản và quản lý giao dịch viên |
 
 Khách mới đăng nhập bằng email, giao dịch viên bằng tên đăng nhập, cùng mật khẩu tạm được cấp, rồi đặt mật khẩu của mình.
 

@@ -5,7 +5,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Dự án** | MiniBank – hệ thống ngân hàng lõi thu nhỏ (REST API) |
-| **Phiên bản** | 3.5 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
+| **Phiên bản** | 3.6 (đặc tả cho bản phát hành 1.0 và phần bổ sung sau đó) |
 | **Ngày** | 23/12/2026 |
 | **Người soạn** | Phạm Khương Duy |
 | **Trạng thái** | Bản nháp chờ duyệt |
@@ -46,6 +46,7 @@
 | 3.3 | 24/12/2026 | Phạm Khương Duy | Chốt Q6: lưu lịch sử giao dịch vô thời hạn. Chi tiết ở mục 12.23 |
 | 3.4 | 25/12/2026 | Phạm Khương Duy | UC-03: tìm khách theo tên không cần gõ dấu. Chi tiết ở mục 12.24 |
 | 3.5 | 25/12/2026 | Phạm Khương Duy | Nâng cấp giao diện web: thẻ tài khoản, giao dịch gần đây, ẩn số dư. Chi tiết ở mục 12.25 |
+| 3.6 | 25/12/2026 | Phạm Khương Duy | Thêm trang tổng quan (UC-20) và nhật ký tài khoản (UC-21) cho `ADMIN`. Chi tiết ở mục 12.26 |
 
 ---
 
@@ -91,7 +92,7 @@ Tài liệu mô tả hệ thống MiniBank **phải làm gì**, không mô tả 
 | Tra cứu số dư, lịch sử giao dịch | Nhiều loại tiền tệ (chỉ hỗ trợ VND) |
 | Đăng nhập, phân quyền theo vai trò | Xác thực OTP qua SMS |
 
-> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.5" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
+> **Hai loại phiên bản:** "bản phát hành 1.0" là phiên bản **phần mềm** đầu tiên; "3.6" là phiên bản của **tài liệu** đặc tả này, gồm cả phần bổ sung sau bản 1.0.
 
 ### 1.4. Thuật ngữ
 
@@ -146,6 +147,7 @@ MiniBank là hệ thống ngân hàng lõi thu nhỏ. Hệ thống quản lý kh
 | Đổi mật khẩu của chính mình | ✓ | ✓ | ✓ |
 | Cấp lại mật khẩu tạm cho khách | ✗ | ✓ | ✓ |
 | Quản lý giao dịch viên (tạo, xem, khóa, mở khóa, cấp lại mật khẩu) | ✗ | ✗ | ✓ |
+| Xem số liệu tổng quan, nhật ký khóa, mở khóa, đóng tài khoản | ✗ | ✗ | ✓ |
 
 Bảng này là **nguồn duy nhất** về phân quyền. Cột "Tác nhân" ở mục 4, mục 5 và cột "Vai trò" ở mục 8.2 phải khớp với bảng này.
 
@@ -259,6 +261,8 @@ Mức ưu tiên: **Must** = bắt buộc trong bản phát hành 1.0; **Should**
 | UC-17 | Khóa, mở khóa giao dịch viên | ADMIN | Sau 1.0 | `PATCH /staff/{id}` |
 | UC-18 | Cấp lại mật khẩu tạm cho giao dịch viên | ADMIN | Sau 1.0 | `POST /staff/{id}/reset-password` |
 | UC-19 | Xem các tài khoản của tôi | CUSTOMER | Sau 1.0 | `GET /accounts` |
+| UC-20 | Xem số liệu tổng quan | ADMIN | Sau 1.0 | `GET /reports/overview` |
+| UC-21 | Xem nhật ký tài khoản | ADMIN | Sau 1.0 | `GET /account-status-logs` |
 
 ---
 
@@ -481,7 +485,7 @@ Chỉ `ADMIN` dùng được, và chỉ quản lý vai trò `TELLER`. Mã của 
 | :--- | :--- |
 | `CUSTOMER` | Trang chính gồm tổng số dư, thẻ tài khoản, chuyển tiền nhanh, giao dịch gần đây; màn hình chuyển tiền |
 | `TELLER`, `ADMIN` | Tìm, đăng ký khách hàng; chi tiết khách; mở tài khoản; nạp, rút tiền; cấp lại mật khẩu tạm cho khách |
-| Chỉ `ADMIN` | Khóa, mở khóa, đóng tài khoản; quản lý giao dịch viên |
+| Chỉ `ADMIN` | Trang chính là Tổng quan (UC-20) và nhật ký tài khoản (UC-21); khóa, mở khóa, đóng tài khoản; quản lý giao dịch viên |
 
 Giao diện chỉ ẩn chức năng không dùng được; quyền luôn do API kiểm tra.
 
@@ -499,6 +503,20 @@ Giao diện chỉ ẩn chức năng không dùng được; quyền luôn do API 
 - **Mất kết nối khi nạp, rút, chuyển tiền:** giao diện báo chưa rõ kết quả và chặn tạo lệnh mới. Thử lại dùng đúng `Idempotency-Key` cũ nên tiền chỉ được tính một lần (`BR-08`). Lệnh còn được giữ khi tải lại trang hoặc khi phải đăng nhập lại.
 - **Mất kết nối khi đăng ký khách, mở tài khoản, tạo giao dịch viên:** các API này không có `Idempotency-Key`, nên giao diện không tự gửi lại mà hướng dẫn kiểm tra danh sách trước.
 - **Chống chèn mã:** dữ liệu luôn hiện dưới dạng chữ; `Content-Security-Policy` chỉ cho dùng script, CSS và font của chính ứng dụng.
+
+### 5.16. UC-20, UC-21 · Tổng quan và nhật ký tài khoản
+Chỉ `ADMIN` dùng được; vai trò khác nhận `403 ACCESS_DENIED`. Cả hai chỉ đọc dữ liệu.
+
+**UC-20 · Xem số liệu tổng quan.** Tham số `days` là `7` (mặc định) hoặc `30`; giá trị khác → `400 VALIDATION_ERROR`. Trả `200` gồm:
+
+- Số khách hàng; số tài khoản đang hoạt động, bị khóa, đã đóng.
+- **Tổng số dư** của mọi tài khoản, gồm cả tài khoản bị khóa, vì tiền vẫn là của khách.
+- **Theo từng ngày:** số giao dịch và tổng số tiền nạp, rút, chuyển. Ngày tính theo giờ Việt Nam (`BR-18`), xếp từ cũ tới hôm nay; ngày không có giao dịch vẫn có với giá trị 0. Một lần chuyển tiền tính một lần, dù có hai bút toán.
+- Mọi số liệu trong một response lấy tại cùng một thời điểm.
+
+**UC-21 · Xem nhật ký tài khoản.** Trả các lần khóa, mở khóa, đóng tài khoản đã ghi theo `BR-13`: thời điểm, số tài khoản, tên khách, trạng thái cũ và mới, lý do, tên đăng nhập của người thực hiện. Mới nhất ở trên (theo `id`), phân trang; lọc theo tháng bằng `month` như UC-09. Không có việc khóa giao dịch viên, vì hệ thống chưa lưu nhật ký cho việc đó.
+
+**Trên giao diện:** trang Tổng quan có thẻ số liệu, biểu đồ cột theo ngày kèm bảng số liệu, và 5 dòng nhật ký mới nhất. Phần nào tải lỗi thì chỉ phần đó báo lỗi. Số liệu không tự làm mới.
 
 ---
 
@@ -635,6 +653,7 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `ACCOUNT` | `(customer_id)` | Tài khoản của khách (UC-03), đếm tài khoản chưa đóng (UC-04, BR-12) |
 | `ACCOUNT_ENTRY` | `(account_id, created_at, id)` | Sao kê theo tài khoản, lọc theo tháng, sắp xếp theo `id` (UC-09) |
 | `ACCOUNT_TRANSACTION` | `(from_account_id, created_at)` | Tính tổng tiền chuyển trong ngày, lọc `type = TRANSFER` (BR-07) |
+| `ACCOUNT_TRANSACTION` | `(created_at)` | Thống kê giao dịch theo ngày trên toàn hệ thống (UC-20) |
 | `ACCOUNT_TRANSACTION` | `UNIQUE (created_by, idempotency_key)` | Chống xử lý trùng (BR-08) |
 
 ---
@@ -673,6 +692,8 @@ Ràng buộc: `UNIQUE (transaction_id, account_id)`, đồng thời là index đ
 | `GET` | `/staff?page=&size=` | ADMIN | `200` |
 | `PATCH` | `/staff/{id}` | ADMIN | `200` |
 | `POST` | `/staff/{id}/reset-password` | ADMIN | `200` |
+| `GET` | `/reports/overview?days=` | ADMIN | `200` |
+| `GET` | `/account-status-logs?month=&page=&size=` | ADMIN | `200` |
 
 ### 8.3. Ví dụ: chuyển tiền
 
@@ -1071,3 +1092,15 @@ Những điểm chưa chốt được ghi lại để không ai tự đoán khi 
 | 4 | Chọn nhanh số tiền thay hay cộng dồn | Thay số đang nhập | 5.15 |
 | 5 | Số liệu tổng quan lấy từ đâu | `totalItems` của API danh sách sẵn có; không thêm API | 5.15 |
 | 6 | Dùng font Inter từ đâu | File đặt trong `/ui/fonts`, thêm `font-src 'self'` vào `Content-Security-Policy` | 5.15 |
+
+### 12.26. Phiên bản 3.6 (khi làm trang tổng quan cho ADMIN)
+
+| # | Vấn đề ở bản 3.5 | Đã chốt ở bản 3.6 | Mục |
+| :---: | :--- | :--- | :--- |
+| 1 | Ai xem được số liệu toàn hệ thống và nhật ký tài khoản | Chỉ `ADMIN` | 2.3, 5.16 |
+| 2 | "Hôm nay" tính thế nào | Từ 00:00 giờ Việt Nam (`BR-18`) | 5.16 |
+| 3 | Thống kê bao nhiêu ngày | 7 hoặc 30 ngày, tính cả hôm nay; ngày trống có giá trị 0 | 5.16 |
+| 4 | Tổng số dư có tính tài khoản bị khóa không | Có | 5.16 |
+| 5 | Nhật ký gồm những gì | Khóa, mở khóa, đóng tài khoản; không có khóa giao dịch viên | 5.16 |
+| 6 | Trang chính của `ADMIN` | Tổng quan; `TELLER` vẫn vào danh sách khách hàng | 5.15 |
+| 7 | Thống kê theo ngày phải đọc cả bảng giao dịch | Thêm index `(created_at)` (migration V8) | 7.3 |

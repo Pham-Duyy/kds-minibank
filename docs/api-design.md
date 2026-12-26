@@ -2,7 +2,7 @@
 
 Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 
-> Tài liệu này bổ sung chi tiết payload cho [SRS v3.5](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
+> Tài liệu này bổ sung chi tiết payload cho [SRS v3.6](srs.md). Phân quyền, quy tắc nghiệp vụ và **bảng mã lỗi đầy đủ** nằm ở SRS (mục 2.3, 6, 8.4). Nếu có điểm khác nhau, SRS đúng.
 
 ## 1. Quy ước chung
 
@@ -39,6 +39,8 @@ Phiên bản: 0.2 · Người viết: Phạm Khương Duy · Ngày: 22/12/2026
 | 19 | Xem các tài khoản của tôi | UC-19 | GET | /accounts?page=0&size=20 | 200 |
 | 20 | Xem một khách hàng | UC-03 | GET | /customers/{id} | 200 |
 | 21 | Tìm khách hàng theo số tài khoản, CCCD | UC-03 | POST | /customers/search | 200 |
+| 22 | Xem số liệu tổng quan | UC-20 | GET | /reports/overview?days=7 | 200 |
+| 23 | Xem nhật ký tài khoản | UC-21 | GET | /account-status-logs?month=2026-12&page=0&size=20 | 200 |
 
 ## 3. Chi tiết API
 
@@ -460,6 +462,57 @@ Request, gửi đúng một trong hai trường:
 ```
 
 Response thành công (200): cấu trúc như mục 3.8, với `size` là 1. Không tìm thấy thì `items` rỗng.
+
+Lỗi nghiệp vụ: `VALIDATION_ERROR`
+
+### 3.19. Xem số liệu tổng quan
+
+`GET /reports/overview?days=7` – chỉ `ADMIN`. `days` là `7` (mặc định) hoặc `30`, tính cả hôm nay.
+
+Response thành công (200):
+
+```json
+{
+  "customerCount": 4,
+  "totalBalance": 15750000,
+  "accounts": { "active": 5, "locked": 1, "closed": 1 },
+  "daily": [
+    {
+      "date": "2026-12-25",
+      "deposits": { "count": 3, "amount": 16250000 },
+      "withdrawals": { "count": 1, "amount": 500000 },
+      "transfers": { "count": 0, "amount": 0 }
+    }
+  ]
+}
+```
+
+- `totalBalance`: gồm cả tài khoản bị khóa.
+- `daily`: đủ 7 hoặc 30 phần tử, từ ngày cũ tới hôm nay (ví dụ trên chỉ ghi phần tử cuối). `date` theo giờ Việt Nam.
+
+Lỗi nghiệp vụ: `VALIDATION_ERROR`
+
+### 3.20. Xem nhật ký tài khoản
+
+`GET /account-status-logs?month=2026-12&page=0&size=20` – chỉ `ADMIN`. Bỏ `month` để xem toàn bộ. Mới nhất ở trên, phân trang như mục 3.8.
+
+Mỗi phần tử trong `items`:
+
+```json
+{
+  "id": 5,
+  "changedAt": "2026-12-25T08:15:00Z",
+  "accountId": 5,
+  "accountNumber": "1000000005",
+  "customerName": "Nguyễn Văn An",
+  "oldStatus": "ACTIVE",
+  "newStatus": "LOCKED",
+  "reason": "Khách yêu cầu",
+  "changedBy": "admin"
+}
+```
+
+`changedBy` là tên đăng nhập của người thực hiện.
 
 Lỗi nghiệp vụ: `VALIDATION_ERROR`
 

@@ -2,7 +2,7 @@
   "info": {
     "name": "MiniBank",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Đủ 21 API của MiniBank, chạy lần lượt từ trên xuống.\n\nTrước khi chạy: mở tab **Variables** của collection, điền `adminPassword` (giá trị `MINIBANK_ADMIN_PASSWORD` trong file `.env`). Token, mã khách hàng, mã tài khoản được lưu tự động sau mỗi request.\n\nKhông chia sẻ hay export collection khi đã điền mật khẩu."
+    "description": "Đủ 23 API của MiniBank, chạy lần lượt từ trên xuống.\n\nTrước khi chạy: mở tab **Variables** của collection, điền `adminPassword` (giá trị `MINIBANK_ADMIN_PASSWORD` trong file `.env`). Token, mã khách hàng, mã tài khoản được lưu tự động sau mỗi request.\n\nKhông chia sẻ hay export collection khi đã điền mật khẩu."
   },
   "item": [
     {
@@ -1609,6 +1609,104 @@
                 "staff",
                 "{{tellerId}}",
                 "reset-password"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Tổng quan và nhật ký (ADMIN)",
+      "item": [
+        {
+          "name": "Xem số liệu tổng quan (UC-20)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tra ve 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Du 7 ngay', () => pm.expect(pm.response.json().daily).to.have.lengthOf(7));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/overview?days=7",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "overview"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "7"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Xem nhật ký tài khoản (UC-21)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tra ve 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Moi nhat la lan dong tai khoan', () => pm.expect(pm.response.json().items[0].newStatus).to.eql('CLOSED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/account-status-logs?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account-status-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
               ]
             },
             "auth": {

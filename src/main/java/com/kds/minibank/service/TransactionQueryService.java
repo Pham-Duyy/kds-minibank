@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class TransactionQueryService {
 
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final AccountRepository accountRepository;
     private final AccountEntryRepository entryRepository;
@@ -96,7 +96,7 @@ public class TransactionQueryService {
     }
 
     /** BR-18: thang bat dau luc 00:00 ngay 1 theo gio Viet Nam. */
-    private static Instant startOf(YearMonth month) {
+    static Instant startOf(YearMonth month) {
         return month.atDay(1).atStartOfDay(BUSINESS_ZONE).toInstant();
     }
 }

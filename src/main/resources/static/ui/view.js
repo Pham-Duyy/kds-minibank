@@ -89,7 +89,8 @@ export async function load(title, fetchData, view) {
 const MENU = {
   CUSTOMER: [['#/', 'Tài khoản', 'wallet', /^#\/(accounts|transactions|$)|^$/], ['#/transfer', 'Chuyển tiền', 'transfer', /^#\/transfer/]],
   TELLER: [['#/', 'Khách hàng', 'users', /^#\/(customers|accounts|transactions|$)|^$/]],
-  ADMIN: [['#/', 'Khách hàng', 'users', /^#\/(customers|accounts|transactions|$)|^$/], ['#/staff', 'Giao dịch viên', 'badge', /^#\/staff/]],
+  ADMIN: [['#/', 'Tổng quan', 'chart', /^#\/$|^$/], ['#/customers', 'Khách hàng', 'users', /^#\/(customers|accounts|transactions)/],
+    ['#/staff', 'Giao dịch viên', 'badge', /^#\/staff/], ['#/logs', 'Nhật ký', 'log', /^#\/logs/]],
 };
 
 const ROLE = { CUSTOMER: 'Khách hàng', TELLER: 'Giao dịch viên', ADMIN: 'Quản trị viên' };

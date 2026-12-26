@@ -64,7 +64,7 @@ a { color: var(--action); }
 .user .btn { justify-content: flex-start; gap: 12px; padding: 0 12px; font-weight: 500; }
 .icon { flex: none; }
 .page { width: 100%; max-width: 1224px; margin: 0 auto; padding: 36px 32px 64px; display: grid; gap: 24px; align-content: start; }
-.page > *, .split > *, .bento > * { min-width: 0; }
+.page > *, .split > *, .bento > *, .stack > * { min-width: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
 .stack { display: grid; gap: 16px; align-content: start; }
 .narrow { width: 100%; max-width: 560px; }
@@ -178,6 +178,42 @@ input:focus, select:focus { border-color: var(--action); }
 .details + .action, .details + .actions, .actions + .hint { margin-top: 16px; }
 .action-error:not(:empty) { margin-top: 10px; }
 
+/* Tong quan, bieu do va nhat ky, chi ADMIN */
+.panel { display: grid; gap: 24px; min-width: 0; }
+.panel > * { min-width: 0; }
+.panel[aria-busy] > :not(.loading) { opacity: 0.55; }
+.kpis.overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.overview .kpi-value { overflow-wrap: anywhere; }
+.chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+.legend-item { display: inline-flex; align-items: center; gap: 8px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; }
+.series-0 { fill: #2563eb; }
+.series-1 { fill: #ea580c; }
+.series-2 { fill: #0d9488; }
+.swatch-0 { background: #2563eb; }
+.swatch-1 { background: #ea580c; }
+.swatch-2 { background: #0d9488; }
+.chart { display: flex; min-height: 240px; min-width: 0; border-radius: 10px; }
+.chart svg { display: block; flex: none; }
+.chart text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart-scroll { flex: 1; min-width: 0; overflow-x: auto; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-hit { fill: transparent; }
+.chart-day.selected .chart-hit { fill: rgb(148 163 184 / 0.18); }
+.chart-empty { padding: 40px 0; text-align: center; color: var(--muted); }
+.chart-table summary { padding: 10px 0; color: var(--action); font-weight: 600; cursor: pointer; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 9px 12px; border-top: 1px solid var(--line); text-align: right; vertical-align: top; }
+th:first-child { padding-left: 0; text-align: left; }
+th { font-weight: 500; }
+thead th { border-top: 0; color: var(--muted); font-size: 0.875rem; }
+td .hint { display: block; }
+.log-locked { color: var(--warn); background: #fef3c7; }
+.log-meta { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.log-status { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.log-status .badge { white-space: nowrap; }
+
 /* Hop thoai */
 dialog { width: min(460px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); }
 dialog[open] { display: grid; gap: 16px; }
@@ -245,7 +281,17 @@ dialog .actions { justify-content: flex-end; }
   .kpi { padding: 12px 14px; }
   .kpi .hint, .kpi:not(.kpi-action) .kpi-icon { display: none; }
   .kpi-icon { width: 36px; height: 36px; }
-  .kpi-action:nth-child(odd) { grid-column: 1 / -1; }
+  .kpi-action:nth-child(odd), .kpi-wide { grid-column: 1 / -1; }
+  .panel { gap: 16px; }
+  th, td { padding: 9px 4px; font-size: 0.8125rem; }
+  td .hint { font-size: 0.75rem; }
+  .kpis.overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis.overview .hint { display: block; }
+  .kpi.kpi-wide .kpi-icon { display: grid; }
+  .entries a:has(.log-status) { flex-wrap: wrap; }
+  .log-status { width: 100%; padding-left: 52px; }
+  .sidebar nav a { text-align: center; line-height: 1.2; }
+  .sidebar nav a:nth-last-child(n + 5), .sidebar nav a:nth-last-child(n + 5) ~ a { font-size: 0.75rem; }
   .people li { padding: 16px; }
   .people .actions { width: 100%; }
   .search .btn { margin-top: 0; }
